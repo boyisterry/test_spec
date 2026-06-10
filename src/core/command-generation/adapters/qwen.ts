@@ -1,0 +1,31 @@
+﻿/**
+ * Qwen Code Command Adapter
+ *
+ * Formats commands for Qwen Code following its TOML specification.
+ */
+
+import path from 'path';
+import type { CommandContent, ToolCommandAdapter } from '../types.js';
+import { escapeTomlValue } from '../yaml-frontmatter.js';
+
+/**
+ * Qwen adapter for command generation.
+ * File path: .qwen/commands/tpsx-<id>.toml
+ * Format: TOML with description and prompt fields
+ */
+export const qwenAdapter: ToolCommandAdapter = {
+  toolId: 'qwen',
+
+  getFilePath(commandId: string): string {
+    return path.join('.qwen', 'commands', `tpsx-${commandId}.toml`);
+  },
+
+  formatFile(content: CommandContent): string {
+    return `description = "${escapeTomlValue(content.description)}"
+
+prompt = """
+${content.body}
+"""
+`;
+  },
+};

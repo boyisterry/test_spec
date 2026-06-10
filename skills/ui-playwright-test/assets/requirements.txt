@@ -1,0 +1,5 @@
+pytest>=7.0
+pytest-playwright>=0.4.0
+allure-pytest>=2.13.0
+playwright>=1.40
+pytest-xdist>=3.0
