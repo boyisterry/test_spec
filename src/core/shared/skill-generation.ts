@@ -35,6 +35,24 @@ import {
 } from '../templates/skill-templates.js';
 import type { CommandContent } from '../command-generation/index.js';
 
+const UI_PLAYWRIGHT_TEST_FALLBACK_TEMPLATE = {
+  name: 'ui-playwright-test',
+  description: '基于四阶段流水线（Preflight → Explore → Solidify → Regression）生成可独立执行的 pytest-playwright UI 自动化测试脚本。支持 Web 与移动 Web（device emulation）、Allure 报告、FC↔UC 双向追溯。当用户提到"UI测试""playwright""UI自动化""POM""e2e"时触发。',
+  license: 'MIT',
+  compatibility: 'Requires testspec CLI.',
+  metadata: {
+    author: 'testspec',
+    version: '1.0',
+  },
+} satisfies Omit<SkillTemplate, 'instructions'>;
+
+const PACKAGED_SKILL_FALLBACKS: Record<string, Omit<SkillTemplate, 'instructions'>> = {
+  // Some historical 0.1.x packages shipped this large skill body without the
+  // YAML header, which made `testspec update` fail before it could repair the
+  // installed tool skills.
+  'ui-playwright-test': UI_PLAYWRIGHT_TEST_FALLBACK_TEMPLATE,
+};
+
 /**
  * Skill template with directory name and workflow ID mapping.
  */
@@ -60,21 +78,20 @@ export interface CommandTemplateEntry {
  * Used to keep large UI specialty skill content in standalone files
  * instead of inlining into this TS file.
  */
-function loadPackagedSkillTemplate(dirName: string): SkillTemplate {
-  const currentFile = fileURLToPath(import.meta.url);
-  // dist/core/shared/skill-generation.js → package root is 3 levels up
-  const skillPath = path.join(
-    path.dirname(currentFile),
-    '..',
-    '..',
-    '..',
-    'skills',
-    dirName,
-    'SKILL.md'
-  );
-  const raw = fs.readFileSync(skillPath, 'utf-8');
-  const fmMatch = raw.match(/^---\s*\n([\s\S]*?)\n---\s*\n([\s\S]*)$/);
+export function parsePackagedSkillTemplate(dirName: string, raw: string): SkillTemplate {
+  const normalized = raw
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n');
+  const fmMatch = normalized.match(/^---[ \t]*\n([\s\S]*?)\n---[ \t]*\n?([\s\S]*)$/);
   if (!fmMatch) {
+    const fallback = PACKAGED_SKILL_FALLBACKS[dirName];
+    const instructions = normalized.trim();
+    if (fallback && instructions) {
+      return {
+        ...fallback,
+        instructions,
+      };
+    }
     throw new Error(`Packaged skill ${dirName}/SKILL.md missing frontmatter`);
   }
   const frontmatter = fmMatch[1];
@@ -100,6 +117,22 @@ function loadPackagedSkillTemplate(dirName: string): SkillTemplate {
       version: versionMatch ? versionMatch[1].trim() : '1.0',
     },
   };
+}
+
+function loadPackagedSkillTemplate(dirName: string): SkillTemplate {
+  const currentFile = fileURLToPath(import.meta.url);
+  // dist/core/shared/skill-generation.js → package root is 3 levels up
+  const skillPath = path.join(
+    path.dirname(currentFile),
+    '..',
+    '..',
+    '..',
+    'skills',
+    dirName,
+    'SKILL.md'
+  );
+  const raw = fs.readFileSync(skillPath, 'utf-8');
+  return parsePackagedSkillTemplate(dirName, raw);
 }
 
 function getUiBoundaryValidationSkillTemplate(): SkillTemplate {

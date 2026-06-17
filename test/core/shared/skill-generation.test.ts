@@ -6,9 +6,36 @@ import {
   getCommandTemplates,
   getCommandContents,
   generateSkillContent,
+  parsePackagedSkillTemplate,
 } from '../../../src/core/shared/skill-generation.js';
 
 describe('skill-generation', () => {
+  describe('parsePackagedSkillTemplate', () => {
+    it('should parse packaged skills with UTF-8 BOM and CRLF line endings', () => {
+      const template = parsePackagedSkillTemplate('example-skill', '\uFEFF---\r\nname: example-skill\r\ndescription: Example description\r\nlicense: MIT\r\ncompatibility: Requires testspec CLI.\r\nmetadata:\r\n  author: testspec\r\n  version: "1.0"\r\n---\r\n\r\n# Example\r\n\r\nBody content\r\n');
+
+      expect(template.name).toBe('example-skill');
+      expect(template.description).toBe('Example description');
+      expect(template.instructions).toBe('# Example\n\nBody content');
+      expect(template.metadata?.author).toBe('testspec');
+      expect(template.metadata?.version).toBe('1.0');
+    });
+
+    it('should fall back for legacy ui-playwright-test packages without frontmatter', () => {
+      const template = parsePackagedSkillTemplate('ui-playwright-test', '# UI 自动化用例生成 Skill\n\nLegacy body');
+
+      expect(template.name).toBe('ui-playwright-test');
+      expect(template.description).toContain('pytest-playwright');
+      expect(template.instructions).toBe('# UI 自动化用例生成 Skill\n\nLegacy body');
+      expect(template.metadata?.author).toBe('testspec');
+    });
+
+    it('should still reject unknown packaged skills without frontmatter', () => {
+      expect(() => parsePackagedSkillTemplate('unknown-skill', '# Body only'))
+        .toThrow('Packaged skill unknown-skill/SKILL.md missing frontmatter');
+    });
+  });
+
   describe('ALWAYS_ON_SKILL_DIR_NAMES', () => {
     // Guard: init/update/profile-sync-drift consume this constant. If the
     // always-on template set changes but the constant doesn't (or vice versa),

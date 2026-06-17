@@ -27,6 +27,15 @@ describe('module-based case output contract', () => {
     expect(fnSkill).toContain('function_case/<一级模块>/<二级子模块>.md');
   });
 
+  it('functional case skill requires explicit steps and expected-result verification blocks', () => {
+    expect(fnSkill).toContain('步骤描述：');
+    expect(fnSkill).toContain('预期结果（验证点）：');
+    expect(fnSkill).toContain('每条用例的 `步骤描述` 必须从 `【1】` 开始');
+    expect(fnSkill).toContain('禁止跳号、重号或承接上一条用例编号');
+    expect(fnSkill).toContain('每条用例都显式包含 `步骤描述` 和 `预期结果（验证点）` 字段');
+    expect(fnSkill.replace(/\r\n/g, '\n')).not.toContain('  - 前置条件：<前置条件>\n   - 【1】<操作步骤一>');
+  });
+
   it('API cases output to api_case/<module>/<submodule>.md and keep the 4-layer code design', () => {
     expect(schema).toContain('api_case/<一级模块>/<二级子模块>.md');
     expect(commandSchema).toContain('api_case/<一级模块>/<二级子模块>.md');
