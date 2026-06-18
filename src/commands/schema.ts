@@ -1001,27 +1001,27 @@ function createDefaultTemplate(artifactId: string): string {
 # 专项测试覆盖识别（强制）
 
 > **目的**：分析阶段为每个待测对象（接口 / 页面 / 流程）打上专项测试 skill 标签，用例生成阶段会读取此表自动路由专项 skill。
-> **门禁**：本表缺失或留有空白行时，\`/api-test-case-generator\`、\`/ui-playwright-test\`、\`/gen-req-test-cases\` 会停止生成。
+> **门禁**：本表缺失或留有空白行时，\`api-test-case-generator\` skill、\`ui-playwright-test\` skill、\`gen-req-test-cases\` skill 会停止生成。
 
-## A. 接口侧（依据 \`/api-test-case-generator\` 路由表）
+## A. 接口侧（依据 \`api-test-case-generator\` skill 路由表）
 
-为每个本次涉及的接口逐项打勾；命中即"必须按对应辅助 skill 生成专项用例"。
+为每个本次涉及的接口逐项填写"是"；命中即"必须按对应辅助 skill 生成专项用例"。
 
-| 接口（Method + Path） | 边界值<br/>\`/api-basic-validation\` | 格式<br/>\`/api-basic-validation\` | 空值<br/>\`/api-basic-validation\` | 枚举<br/>\`/api-basic-validation\` | 安全<br/>\`/api-basic-validation\` | 组合<br/>\`/api-basic-validation\` | 分页<br/>\`/api-basic-validation\` | 兼容性<br/>\`/api-compatibility\` | 幂等<br/>\`/api-idempotency\` | 备注 |
+| 接口（Method + Path） | 边界值<br/>\`api-basic-validation\` skill | 格式<br/>\`api-basic-validation\` skill | 空值<br/>\`api-basic-validation\` skill | 枚举<br/>\`api-basic-validation\` skill | 安全<br/>\`api-basic-validation\` skill | 组合<br/>\`api-basic-validation\` skill | 分页<br/>\`api-basic-validation\` skill | 兼容性<br/>\`api-compatibility\` skill | 幂等<br/>\`api-idempotency\` skill | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 例：POST /api/payroll/approve |  |  | ✅ |  | ✅ |  |  |  | ✅(状态) | 写操作 + 状态机 |
+| 例：POST /api/payroll/approve |  |  | 是 |  | 是 |  |  |  | 是（状态） | 写操作 + 状态机 |
 
 > 触发判定：金额/年龄/长度→边界值；手机/邮箱/身份证→格式；任一必填字段→空值；任一枚举字段→枚举；
 > 任一鉴权接口→安全；多互相影响参数→组合；带 pageNum/pageSize→分页；
 > 字段类型/必填/枚举变更→兼容性；POST/PUT/PATCH/DELETE→幂等（GET 跳过）。
 
-## B. UI 侧（依据 \`/ui-playwright-test\` 路由表）
+## B. UI 侧（依据 \`ui-playwright-test\` skill 路由表）
 
-为每个本次涉及的页面/组件逐项打勾；命中即"必须按对应辅助 skill 生成专项用例"。
+为每个本次涉及的页面/组件逐项填写"是"；命中即"必须按对应辅助 skill 生成专项用例"。
 
-| 页面/组件 | 边界<br/>\`/ui-boundary-validation\` | 并发触发<br/>\`/ui-concurrency-test\` | 异常处理<br/>\`/ui-exception-handling\` | 权限<br/>\`/ui-permission-validation\` | 兼容/响应式<br/>\`/ui-compatibility-test\` | 通用验证<br/>\`/ui-validation-strategy\` | 备注 |
+| 页面/组件 | 边界<br/>\`ui-boundary-validation\` skill | 并发触发<br/>\`ui-concurrency-test\` skill | 异常处理<br/>\`ui-exception-handling\` skill | 权限<br/>\`ui-permission-validation\` skill | 兼容/响应式<br/>\`ui-compatibility-test\` skill | 通用验证<br/>\`ui-validation-strategy\` skill | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 例：工资单审批页 | ✅ | ✅ | ✅ | ✅ |  | ✅ | 关键提交按钮，多角色 |
+| 例：工资单审批页 | 是 | 是 | 是 | 是 |  | 是 | 关键提交按钮，多角色 |
 
 > 触发判定：表单输入字段→边界；提交/审批/下单按钮→并发触发；调后端且需验错误分支→异常处理；
 > 多角色/多租户/RBAC→权限；响应式/多视口/跨浏览器→兼容；任何 UI 任务都要勾通用验证。

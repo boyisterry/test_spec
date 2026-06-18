@@ -1,12 +1,12 @@
 ---
 name: knowledge-archive
-description: 在测试归档（已完成的 change 或用户指定 change）时，从用例/缺陷/接口报告/需求文档/PR diff 中抽取业务知识，沉淀到 knowledge/ 知识图谱（10 类节点：domain/entity/field/state-machine/process/rule/contract/risk/term/lesson）。强制门禁：候选必须经用户逐项 ✅/✏️/❌ 才入库；冲突必须当场由用户裁决，禁止静默覆盖。沉淀后自动更新 KNOWLEDGE.md 索引和 _graph/graph.mmd 关系图，供 gen-req-test-cases / api-test-case-generator / ui-playwright-test 在前置核查阶段反向读取，形成"测试 → 知识 → 下次测试"闭环。关键词：知识沉淀、业务图谱、归档、知识库、knowledge graph。
+description: 在测试归档（已完成的 change 或用户指定 change）时，从用例/缺陷/接口报告/需求文档/PR diff 中抽取业务知识，沉淀到 knowledge/ 知识图谱（10 类节点：domain/entity/field/state-machine/process/rule/contract/risk/term/lesson）。硬门禁：候选必须经用户逐项确认/修改/拒绝才入库；冲突必须当场由用户裁决，禁止静默覆盖。沉淀后自动更新 KNOWLEDGE.md 索引和 _graph/graph.mmd 关系图，供 gen-req-test-cases / api-test-case-generator / ui-playwright-test 在前置核查阶段反向读取，形成"测试 → 知识 → 下次测试"闭环。关键词：知识沉淀、业务图谱、归档、知识库、knowledge graph。
 license: MIT
 compatibility: Requires testspec CLI.
 metadata:
   author: testspec
   version: "1.0"
-  generatedBy: "0.1.11"
+  generatedBy: "0.1.16"
 ---
 
 # 测试知识归档 Skill（业务知识 → 知识图谱）
@@ -17,8 +17,8 @@ metadata:
 
 ## 何时被触发
 
-1. **手动**：用户输入 `/archive-knowledge` 或 `/archive-knowledge --change=<change-id>` 或语义化"归档知识/沉淀业务/总结业务到知识库"
-2. **change 完成后自动提示**：执行 `/testspec apply` / `/testspec archive` 完成后，提示用户"是否同时归档本次知识？(/archive-knowledge)"
+1. **手动**：用户输入 `/tpsx:archive-knowledge` 或 `/tpsx:archive-knowledge --change=<change-id>` 或语义化"归档知识/沉淀业务/总结业务到知识库"
+2. **change 完成后自动提示**：执行 `/tpsx:apply` / `/tpsx:archive` 完成后，提示用户"是否同时归档本次知识？(`/tpsx:archive-knowledge`)"
 3. **用例生成 skill 联动**：`gen-req-test-cases` / `api-test-case-generator` / `ui-playwright-test` 完成后，根据本次产物建议归档
 
 ## 归档范围（强制明确）
@@ -27,15 +27,15 @@ metadata:
 
 | 模式 | 触发命令 | 范围说明 |
 |------|---------|---------|
-| **指定 change** | `/archive-knowledge --change=<change-id>` | 仅归档该 change 的产物 |
-| **已完成 change 全量** | `/archive-knowledge --completed-only` | 归档所有 `testspec/changes/*/` 中状态为 archived/applied 的 change |
-| **指定多个 change** | `/archive-knowledge --change=<id1> --change=<id2>` | 显式列举范围 |
+| **指定 change** | `/tpsx:archive-knowledge --change=<change-id>` | 仅归档该 change 的产物 |
+| **已完成 change 全量** | `/tpsx:archive-knowledge --completed-only` | 归档所有 `testspec/changes/*/` 中状态为 archived/applied 的 change |
+| **指定多个 change** | `/tpsx:archive-knowledge --change=<id1> --change=<id2>` | 显式列举范围 |
 
-如果用户输入 `/archive-knowledge` 不带参数：**先列出当前 `testspec/changes/` 下所有 change 及其状态，让用户选择归档范围**，禁止默认全量。
+如果用户输入 `/tpsx:archive-knowledge` 不带参数：**先列出当前 `testspec/changes/` 下所有 change 及其状态，让用户选择归档范围**，禁止默认全量。
 
 ---
 
-## 0. 知识图谱目录结构（10 类节点）
+## 知识图谱目录结构（10 类节点）
 
 `knowledge/` 在 `testspec init` / `testspec update` 时已创建空骨架：
 
@@ -79,7 +79,7 @@ relations:                              # 双向关系，会自动反向补齐
   validated_by: []
   related_rule: []
   belongs_to: []
-  conflicts_with: []                    # ⚠️ 冲突标记
+  conflicts_with: []                    # 注意：冲突标记
   superseded_by: []
 version: 1
 history:
@@ -107,10 +107,10 @@ status: active|deprecated|conflict
 
 ---
 
-## 一、归档工作流（5 步 + 强制门禁）
+## 一、归档工作流（5 步 + 【硬门禁｜必须做】）
 
 ```
-[1] 输入归集 → [2] 候选抽取 → [3] 比对去重 → [4] 🔴 强制人工确认 → [5] 写入 + 索引 + 图谱
+[1] 输入归集 → [2] 候选抽取 → [3] 比对去重 → [4] 【硬门禁｜必须做】强制人工确认 → [5] 写入 + 索引 + 图谱
                                               ↑
                                     冲突必须当场用户裁决
 ```
@@ -162,7 +162,7 @@ status: active|deprecated|conflict
 |------|------|
 | **完全相同**（id 一致 + 关键字段一致） | 跳过，不入候选清单 |
 | **内容补充**（id 一致，新增非冲突字段） | 标 `UPDATE`，version+1，history 追加一行 |
-| **内容冲突**（id 一致，关键字段值不同） | 标 `⚠️ CONFLICT`，进入"冲突清单"等待用户裁决 |
+| **内容冲突**（id 一致，关键字段值不同） | 标 `CONFLICT`，进入"冲突清单"等待用户裁决 |
 | **全新** | 标 `NEW` |
 
 **关键字段定义**（这些字段差异就是冲突，不能自动 merge）：
@@ -171,12 +171,12 @@ status: active|deprecated|conflict
 - `state-machine` 的 `transitions`
 - `contract` 的 `method` / `path` / `req_schema` / `resp_schema`
 
-### Step 4：🔴 强制人工确认门禁（核心安全阀）
+### Step 4：【硬门禁｜必须做】强制人工确认门禁（核心安全阀）
 
 输出格式严格遵循以下模板，等用户答复每一项后才能进入 Step 5：
 
 ```
-🔍 知识归档候选清单（共 N 项）
+知识归档候选清单（共 N 项）
 
 ### NEW（新增 X 项）
 1. [rules/amount-upper-limit] 单笔下单金额上限
@@ -186,22 +186,22 @@ status: active|deprecated|conflict
    - 关系：applies_to → entities/order
          validated_by → contracts/POST_order_create
    - 内容摘要：金额 ≤ 100000.00（含），超出返回 E_AMOUNT_EXCEED
-   ➡️ 请回复：✅ 接受 / ✏️ 修改后接受 / ❌ 跳过
+   请回复：接受 / 修改后接受 / 跳过
 
 2. [lessons/refund-quota-sync] 退款必须同步额度表
    - 来源：BUG-2026-0518-007
    - 关系：applies_to → entities/refund, related_rule → rules/quota-cap
    - 教训：退款写主表后必须 UPDATE t_user_quota，否则用户额度无法恢复
-   ➡️ 请回复：✅ / ✏️ / ❌
+   请回复：接受 / 修改 / 跳过
 
 ### UPDATE（更新 Y 项）
 3. [rules/refund-window] v1 → v2
    - 差异：window_days 由 7 改为 14
    - 触发：BUG-2026-0530-012
    - 旧 history 保留，新版本追加
-   ➡️ 请回复：✅ 接受升版 / ❌ 拒绝（保持 v1）
+   请回复：接受升版 / 拒绝（保持 v1）
 
-### ⚠️ CONFLICT（冲突 Z 项 — 必须当场裁决，不会进入下一步）
+### CONFLICT（冲突 Z 项 — 必须当场裁决，不会进入下一步）
 4. [fields/order-amount.constraints.max]
    ┌────────┬─────────────┬─────────────────────────────┐
    │ 字段   │ 旧值        │ 新候选                      │
@@ -214,13 +214,13 @@ status: active|deprecated|conflict
    旧节点状态：active（v1，2026-04-12）
    新候选触发：本次 change=2026-05-create-order-v2
 
-   ➡️ 请明确以下任一裁决：
+   请明确以下任一裁决：
      [A] 旧规则已废弃 → 旧节点 status=deprecated, superseded_by=新节点；新节点 v2 active
      [B] 旧规则仍生效（场景不同）→ 两节点共存，新节点改名为 fields/order-amount-vip / order-amount-promo 等
      [C] 新候选错误 → 跳过新候选，旧节点保持
      [D] 我来手写两条规则的关系，请暂存到 _pending/
 
-⚠️ 不输入 [A]/[B]/[C]/[D] 任一选项，本归档任务终止，已通过的 NEW/UPDATE 也不写入。
+不输入 [A]/[B]/[C]/[D] 任一选项，本归档任务终止，已通过的 NEW/UPDATE 也不写入。
 ```
 
 ### Step 5：写入 + 索引 + 图谱
@@ -318,7 +318,7 @@ graph LR
   risk_large_amount -.triggered_by.-> rule_amount_max
   lesson_refund_quota -.applies_to.-> entity_refund
 
-  %% ⚠️ 冲突边（虚线 + 红色）
+  %% 冲突边（虚线 + 红色）
   %% rule_amount_max_v1:::deprecated
   %% rule_amount_max_v1 -.superseded_by.-> rule_amount_max
 ```
@@ -394,7 +394,7 @@ def test_amount_boundary():
 ### 用户确认后
 - [ ] NEW / UPDATE / CONFLICT 每一项都收到用户明确答复
 - [ ] **所有 CONFLICT 已由用户选择 [A]/[B]/[C]/[D]**——任一未裁决则整体终止归档
-- [ ] 用户 ❌ 跳过的候选未写入
+- [ ] 用户跳过的候选未写入
 
 ### 写入后
 - [ ] `KNOWLEDGE.md` 索引已按 type 分组更新
@@ -404,14 +404,14 @@ def test_amount_boundary():
 
 ---
 
-## 五、约束（强红线）
+## 五、约束（【硬门禁｜禁止做】）
 
-- 🚫 **禁止静默写入**：未经用户 ✅ 的候选不得入库
-- 🚫 **禁止自动覆盖冲突**：所有 `⚠️ CONFLICT` 必须当场用户选 [A]/[B]/[C]/[D]，否则终止整次归档
-- 🚫 **禁止丢历史**：version 升级必须保留完整 history（含 v1 的 source / date / change）
-- 🚫 **禁止全量铺开**：只沉淀本次涉及的部分；想"补图谱"请发起独立 change
-- 🚫 **禁止与 `.claude/memory/` 混淆**：knowledge = 业务记忆，memory = AI 工作方式记忆
-- 🚫 **禁止跨 change 越权**：归档范围由用户指定，不得抓取范围外的 change 产物
-- 🚫 **禁止 graph.mmd 现写**：必须按本 skill 提供的模板整体生成，节点命名/类样式/边标签不得偏离
-- 🚫 **凭据保护**：归档过程中遇到的凭据/token 一律脱敏为 `***`，禁止写入任何节点 source 或 history
-- ✅ **多 change 顺序归档**：用户指定多个 change 时，按 change 创建时间顺序逐一归档，每个 change 独立走 5 步流程，避免冲突在中间步骤被跨 change 干扰
+- **【硬门禁｜禁止做】禁止静默写入**：未经用户确认的候选不得入库
+- **【硬门禁｜禁止做】禁止自动覆盖冲突**：所有 `CONFLICT` 必须当场用户选 [A]/[B]/[C]/[D]，否则终止整次归档
+- **【硬门禁｜禁止做】禁止丢历史**：version 升级必须保留完整 history（含 v1 的 source / date / change）
+- **【硬门禁｜禁止做】禁止全量铺开**：只沉淀本次涉及的部分；想"补图谱"请发起独立 change
+- **【硬门禁｜禁止做】禁止与 `.claude/memory/` 混淆**：knowledge = 业务记忆，memory = AI 工作方式记忆
+- **【硬门禁｜禁止做】禁止跨 change 越权**：归档范围由用户指定，不得抓取范围外的 change 产物
+- **【硬门禁｜禁止做】禁止 graph.mmd 现写**：必须按本 skill 提供的模板整体生成，节点命名/类样式/边标签不得偏离
+- **【硬门禁｜禁止做】凭据保护**：归档过程中遇到的凭据/token 一律脱敏为 `***`，禁止写入任何节点 source 或 history
+- **多 change 顺序归档**：用户指定多个 change 时，按 change 创建时间顺序逐一归档，每个 change 独立走 5 步流程，避免冲突在中间步骤被跨 change 干扰

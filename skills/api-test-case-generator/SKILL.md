@@ -1,12 +1,12 @@
 ---
 name: api-test-case-generator
-description: 根据测试分析、测试计划、用户输入的接口文档、Swagger/OpenAPI、Markdown 或纯文本接口说明，生成接口测试用例、接口自动化用例设计或 pytest + allure 测试代码；用于创建或维护 TestSpec 的 api_case 接口测试规范、接口自动化分层代码、接口断言和执行建议。生成前会按"前置信息核查清单"（接口契约/边界值/枚举/必填项/格式/状态流转/权限/幂等/兼容性/副作用/业务约束）逐项核对——若需求/技术文档/用户描述存在缺失或模糊，会先输出"待确认问题清单"暂停生成，得到用户答复后再继续；并按"触发条件→Skill 路由表"在生成测试点前主动调用 `/api-basic-validation`、`/api-compatibility`、`/api-idempotency` 等辅助策略 Skill。
+description: 根据测试分析、测试计划、用户输入的接口文档、Swagger/OpenAPI、Markdown 或纯文本接口说明，生成接口测试用例、接口自动化用例设计或 pytest + allure 测试代码；用于创建或维护 TestSpec 的 api_case 接口测试规范、接口自动化分层代码、接口断言和执行建议。生成前会按"前置信息核查清单"（接口契约/边界值/枚举/必填项/格式/状态流转/权限/幂等/兼容性/副作用/业务约束）逐项核对——若需求/技术文档/用户描述存在缺失或模糊，会先输出"待确认问题清单"暂停生成，得到用户答复后再继续；并按"触发条件→Skill 路由表"在生成测试点前主动调用 `api-basic-validation` skill、`api-compatibility` skill、`api-idempotency` skill 等辅助策略 Skill。
 license: MIT
 compatibility: Requires testspec CLI.
 metadata:
   author: testspec
   version: "1.0"
-  generatedBy: "0.1.11"
+  generatedBy: "0.1.16"
 ---
 
 # 接口测试用例生成规范
@@ -24,16 +24,44 @@ metadata:
 - 修改/新增/删除定位到对应 `api_case/<一级模块>/<二级子模块>.md` 与对应模块代码层；先查 `testspec/specs/api_case/spec.md` 和项目现有用例，用 TestSpec 底层增量段（`MODIFIED`/`ADDED Requirements`）更新，禁止重复生成。
 - 全局用例索引：项目根目录单一全局 `.case-index.json`。
 
-## 格式预检（强制前置）
+## 知识图谱预查（【硬门禁｜必须做】）
 
-> 生成前必须先确认项目用例产物不是旧「需求名」结构。出现以下任一旧格式信号，立即 STOP，先运行 `case-format-migration` skill 完成迁移，再回到本 skill 生成：
+> 【硬门禁｜必须做】必须先扫描 `knowledge/`。在执行任何格式预检、多 Agent 拆分、专项标签预查或前置信息核查之前，先把命中本任务的已知业务规则/字段约束/接口契约/教训/风险作为"已知信息"自动填入核查表，避免重复向用户确认已沉淀过的内容。
+
+### 扫描步骤
+
+1. 从当前任务关键词中提取 **业务域 / 实体 / 接口 path / 字段名**
+2. 在以下路径中匹配：
+   - `knowledge/domains/` → 命中 domain
+   - `knowledge/entities/` → 命中 entity
+   - `knowledge/contracts/` → 命中 path/method 一致的接口契约
+   - `knowledge/fields/` → 命中字段约束（data_type/min/max/enum/regex）
+   - `knowledge/rules/` → 命中 `applies_to` 当前 entity 或 field 的规则
+   - `knowledge/lessons/` → 命中 `applies_to` 当前 entity 的教训
+   - `knowledge/risks/` → 命中 `applies_to` 当前 entity 的风险
+3. 输出**已知信息汇总**：列出命中的节点 id + 关键字段值 + 状态（active/deprecated/conflict）
+
+### 使用规则
+
+- **已 active 的规则视为契约的一部分**，自动填入下方核查表对应项
+- 如果某节点 `status: conflict` → **必须先停止当前任务，引导用户走 `knowledge-archive` skill 解决冲突**，禁止在冲突未裁决前继续生成用例
+- 如果某节点 `status: deprecated` → 不使用，但向用户提示"曾经的旧规则是 X，请确认现在仍以新规则为准"
+- 知识库为空或无命中 → 静默跳过本节，按正常前置核查流程继续
+
+### 引用回写
+
+每条生成的用例必须在 docstring 或注解中**反向引用**命中的知识节点 id（例：`# Refs: knowledge/rules/amount-upper-limit.md`），便于后续 `knowledge-archive` skill 追溯归档。
+
+## 格式预检（【硬门禁｜禁止做】）
+
+> 【硬门禁｜禁止做】不得跳过格式预检。生成前必须先确认项目用例产物不是旧「需求名」结构；出现以下任一旧格式信号，立即 STOP，先运行 `case-format-migration` skill 完成迁移，再回到本 skill 生成：
 > - 存在 `function_case/<X>/<X>功能测试用例脑图.md`（带需求名的单一脑图文件）。
 > - 存在任意 `function_case/<X>/.case-index.json`（per-requirement 旧索引）。
 > - 接口/UI 用例仍以需求名作为顶层目录（`api_case/<X>/`、`ui_cases/<X>/`，其中 `<X>` 是需求名而非一级模块）。
 >
 > 迁移完成（功能用例为 `function_case/<一级模块>/<二级子模块>.md`、接口为 `api_case/<一级模块>/<二级子模块>.md`、UI 代码在 `ui_cases/<一级模块>/...`、且存在项目根单一全局 `.case-index.json`）后再继续生成。
 
-## 项目自动化分层
+## 项目自动化分层（【硬门禁｜必须做】）
 
 > **强制要求**：在生成任何代码之前，必须先在项目根目录下确认或创建以下 4 个分层目录，并为本次涉及的 `<模块名>` 在每一层下创建对应子目录。**禁止**只生成 case 层、跳过其他层；任何缺失的层都必须主动补齐目录与最小骨架文件（哪怕暂时只是空类/空函数 + `__init__.py`），保持架构完整。
 
@@ -70,7 +98,7 @@ metadata:
 
 按 **core → data_layer → flow → case** 自底向上创建文件，确保被依赖的层先就位；如果项目已有部分层（例如 core 或 data_layer 已存在），优先复用并扩展，不要重复封装。
 
-## 多 Agent 拆分策略（强制前置）
+## 多 Agent 拆分策略（【硬门禁｜必须做】）
 
 > **目的**：避免单一 agent 上下文被大量接口/模块信息污染，导致用例质量下降、ID 冲突、关联漏挂。**主 agent 必须先做拆分评估，按一级模块切分子 agent，再合并产物。**
 
@@ -93,7 +121,7 @@ metadata:
 2. 列出**拆分计划**展示给用户：
 
    ```text
-   📋 接口用例生成拆分计划
+   接口用例生成拆分计划
    - 一级模块 A（审批操作）：12 个接口 → 子 agent #1
    - 一级模块 B（审批配置）：18 个接口 → 子 agent #2
    - 一级模块 C（审批查询）：25 个接口 → 拆 2 个子 agent（#3 / #4，按二级模块切分）
@@ -130,7 +158,7 @@ metadata:
   "fc_links": {
     "FC-A1B2C3": ["AC-D4E5F6", "AC-D4E5F7"]
   },
-  "skills_used": ["/api-basic-validation", "/api-idempotency"]
+  "skills_used": ["api-basic-validation", "api-idempotency"]
 }
 ```
 
@@ -156,7 +184,7 @@ metadata:
 - [ ] 主 agent 是否在所有子 agent 完成后做了 `.case-index.json` 合并 + 全局 ID 唯一性校验？
 - [ ] 是否输出了拆分计划与最终汇总？
 
-## 专项标签预查（强制前置）
+## 专项标签预查（【硬门禁｜必须做】）
 
 > **目的**：测试分析阶段应已识别每个接口命中的专项 skill 标签（边界值/枚举/幂等/兼容性等），写入 `analysis.md` 的"专项测试覆盖识别"表。本节负责在生成阶段验证该表存在且完整，缺失即停。
 
@@ -179,47 +207,19 @@ metadata:
 提示模板：
 
 ```text
-⚠️ 专项标签预查未通过（生成已暂停）
+专项标签预查未通过（生成已暂停）
 
 以下接口在 analysis.md 的"专项测试覆盖识别"表中未识别专项标签：
 - POST /api/payroll/approve
 - GET /api/payroll/list
 
 请先回到 /tpsx:explore 或 /tpsx:propose 阶段补全识别表后再回来生成接口用例。
-（识别表用于自动驱动 /api-basic-validation、/api-compatibility、/api-idempotency 路由）
+（识别表用于自动驱动 `api-basic-validation` skill、`api-compatibility` skill、`api-idempotency` skill 路由）
 ```
 
 > 旧 change 的 analysis.md 没有此表时，可由用户手动确认"跳过本检查"，但需在生成报告中明确标注"未做专项预查"。
 
-## 0. 知识图谱预查（强制前置）
-
-> 在执行下方"前置信息核查"之前，**必须先扫描** `knowledge/` 知识图谱（由 `/knowledge-archive` 沉淀），把命中本任务的已知业务规则/字段约束/接口契约/教训/风险作为"已知信息"自动填入核查表，避免重复向用户确认已沉淀过的内容。
-
-### 扫描步骤
-
-1. 从当前任务关键词中提取 **业务域 / 实体 / 接口 path / 字段名**
-2. 在以下路径中匹配：
-   - `knowledge/domains/` → 命中 domain
-   - `knowledge/entities/` → 命中 entity
-   - `knowledge/contracts/` → 命中 path/method 一致的接口契约
-   - `knowledge/fields/` → 命中字段约束（data_type/min/max/enum/regex）
-   - `knowledge/rules/` → 命中 `applies_to` 当前 entity 或 field 的规则
-   - `knowledge/lessons/` → 命中 `applies_to` 当前 entity 的教训
-   - `knowledge/risks/` → 命中 `applies_to` 当前 entity 的风险
-3. 输出**已知信息汇总**：列出命中的节点 id + 关键字段值 + 状态（active/deprecated/conflict）
-
-### 使用规则
-
-- **已 active 的规则视为契约的一部分**，自动填入下方核查表对应项
-- 如果某节点 `status: conflict` → **必须先停止当前任务，引导用户走 `/knowledge-archive` 解决冲突**，禁止在冲突未裁决前继续生成用例
-- 如果某节点 `status: deprecated` → 不使用，但向用户提示"曾经的旧规则是 X，请确认现在仍以新规则为准"
-- 知识库为空或无命中 → 静默跳过本节，按正常前置核查流程继续
-
-### 引用回写
-
-每条生成的用例必须在 docstring 或注解中**反向引用**命中的知识节点 id（例：`# Refs: knowledge/rules/amount-upper-limit.md`），便于后续 `/knowledge-archive` 追溯归档。
-
-## 前置信息核查（强制门禁）
+## 前置信息核查（【硬门禁｜必须做】）
 
 > **生成前必读**：在生成任何用例之前，必须按下表逐项核查输入信息是否齐全。**任何一项信息缺失或模糊，必须停止生成、列出"待确认问题清单"向用户书面确认，得到答复后再继续。** 严禁基于猜测、行业惯例或框架默认值"自动补全"测试点。
 
@@ -244,7 +244,7 @@ metadata:
 发现缺失/模糊信息时，**先输出**以下结构，等用户回复后再生成用例：
 
 ```markdown
-## ⚠️ 待用户确认（生成已暂停）
+## 待用户确认（生成已暂停）
 
 为保证用例完整性，以下信息缺失或不明确，请补充后我再继续：
 
@@ -281,7 +281,7 @@ metadata:
 - 逻辑业务用例：流程串联、状态转换、数据依赖、重复提交、超时、依赖服务不可用、重试、幂等。
 - 断言覆盖：状态码、业务码、消息、关键字段、副作用、数据一致性、权限、错误码。
 
-## 用例 ID 与关联管理（强制规范）
+## 用例 ID 与关联管理（【硬门禁｜必须做】）
 
 > **目的**：接口用例必须显式归属于一个功能用例（1 FC : N AC），形成 FC ↔ AC 双向追溯。本节是 `gen-req-test-cases` / `api-test-case-generator` / `ui-playwright-test` 三方共用契约，与功能/UI 用例 skill 中的同名章节内容一致。
 
@@ -295,7 +295,7 @@ metadata:
 
 - 每条 AC **必须**有 `FunctionCaseID`，指向恰好 1 个已存在的 FC。
 - 1 个 FC 可挂 N 条 AC；接口之间不直接关联，全部通过 FC 间接关联。
-- **找不到对应 FC**：停止生成，提示用户先跑 `/gen-req-test-cases` 补全功能用例后再回来。
+- **找不到对应 FC**：停止生成，提示用户先跑 `gen-req-test-cases` skill 补全功能用例后再回来。
 
 ### 索引文件（必须同步维护）
 
@@ -369,7 +369,7 @@ metadata:
 - **Automation Mapping**: <core/flow/case/data_layer 建议映射>
 ```
 
-> `CaseID` 与 `FunctionCaseID` 为强制字段：`CaseID` 按 `AC- + sha1(Method+Path+Category+场景名).slice(0,6).upper()` 计算；`FunctionCaseID` 必须指向一个已存在的 FC 用例 ID，找不到 FC 时**停止生成**，提示用户先跑 `/gen-req-test-cases` 补全功能用例。
+> `CaseID` 与 `FunctionCaseID` 为强制字段：`CaseID` 按 `AC- + sha1(Method+Path+Category+场景名).slice(0,6).upper()` 计算；`FunctionCaseID` 必须指向一个已存在的 FC 用例 ID，找不到 FC 时**停止生成**，提示用户先跑 `gen-req-test-cases` skill 补全功能用例。
 
 ## 代码和断言规范
 
@@ -403,7 +403,7 @@ class TestPayrollApprove(TestBase):
         ua.assert_equal(200, res["code"], "接口返回状态码")
 ```
 
-## 按需调用辅助 Skill（强制路由）
+## 按需调用辅助 Skill（【硬门禁｜必须做】）
 
 > **强制要求**：在展开测试点**之前**，必须按下表识别并**完整阅读** 对应辅助 Skill 的全文内容（不是只读 description），再基于该 Skill 的"适用场景 / 测试方法 / 验证点 / 注意事项"四段式策略生成具体用例。**未读策略 Skill 直接生成用例 = 生成不合格。**
 
@@ -411,35 +411,38 @@ class TestPayrollApprove(TestBase):
 
 | 接口/场景特征（触发条件） | 必读的辅助 Skill | 触发判定示例 |
 |--------------------------|----------------|-------------|
-| 接口任一入参带**数值上下限、长度限制、时间范围** | `/api-basic-validation` 第一节"边界值" | 金额、年龄、库存、用户名长度、活动起止时间 |
-| 接口任一入参带**格式约束**（手机/邮箱/身份证/IP/URL/UUID） | `/api-basic-validation` 第二节"格式校验" | PRD 写"手机号"、"邮箱"、"身份证号" |
-| 接口存在**任意必填字段**或**非必填带默认值字段** | `/api-basic-validation` 第三节"空值"、第五节"默认值" | 任何接口都会触发；分别覆盖 `null`/缺失/空字符串 |
-| 接口包含**枚举字段** | `/api-basic-validation` 第四节"枚举" | 状态、类型、币种、性别等有限取值字段 |
-| 接口需要**鉴权**（绝大多数业务接口） | `/api-basic-validation` 第六节"安全校验" | 含 `Authorization` / `token` 的接口 |
-| 接口存在**多个互相影响的入参**（互斥/依赖/正交组合） | `/api-basic-validation` 第七节"组合参数" | 查询接口的多过滤条件、二选一参数 |
-| 接口为**列表查询**（带 `pageNum`/`pageSize` 或 `cursor`） | `/api-basic-validation` 第九节"分页" | 任何返回 `list + total` 的接口 |
-| 接口正在发生**契约变更**（任一字段类型/必填/枚举/字段增删） | `/api-compatibility` | 现有接口升级版本、新增必填项、出参字段变化 |
-| **POST/PUT/PATCH/DELETE** 接口需防止重复提交或状态并发覆盖 | `/api-idempotency` | 创建订单、修改状态、删除资源；GET 接口无需调用 |
+| 接口任一入参带**数值上下限、长度限制、时间范围** | `api-basic-validation` skill 第一节"边界值" | 金额、年龄、库存、用户名长度、活动起止时间 |
+| 接口任一入参带**格式约束**（手机/邮箱/身份证/IP/URL/UUID） | `api-basic-validation` skill 第二节"格式校验" | PRD 写"手机号"、"邮箱"、"身份证号" |
+| 接口存在**任意必填字段**或**非必填带默认值字段** | `api-basic-validation` skill 第三节"空值"、第五节"默认值" | 任何接口都会触发；分别覆盖 `null`/缺失/空字符串 |
+| 接口包含**枚举字段** | `api-basic-validation` skill 第四节"枚举" | 状态、类型、币种、性别等有限取值字段 |
+| 接口需要**鉴权**（绝大多数业务接口） | `api-basic-validation` skill 第六节"安全校验" | 含 `Authorization` / `token` 的接口 |
+| 接口存在**多个互相影响的入参**（互斥/依赖/正交组合） | `api-basic-validation` skill 第七节"组合参数" | 查询接口的多过滤条件、二选一参数 |
+| 接口为**列表查询**（带 `pageNum`/`pageSize` 或 `cursor`） | `api-basic-validation` skill 第九节"分页" | 任何返回 `list + total` 的接口 |
+| 接口正在发生**契约变更**（任一字段类型/必填/枚举/字段增删） | `api-compatibility` skill | 现有接口升级版本、新增必填项、出参字段变化 |
+| **POST/PUT/PATCH/DELETE** 接口需防止重复提交或状态并发覆盖 | `api-idempotency` skill | 创建订单、修改状态、删除资源；GET 接口无需调用 |
+| 需要**执行 pytest / 生成或查看 Allure 接口测试报告** | `api-report` skill | 用户要求出报告、检查 Java/allure 环境、打开 allure-report |
 
 ### 调用规则
 
-1. **多 Skill 叠加**：一个接口往往同时命中多个触发条件（如带分页 + 鉴权 + 枚举字段的列表接口同时需要 `/api-basic-validation` 的多个章节）—— 必须**全部触发，全部阅读**，不要因"已读过"跳过。
+1. **多 Skill 叠加**：一个接口往往同时命中多个触发条件（如带分页 + 鉴权 + 枚举字段的列表接口同时需要 `api-basic-validation` skill 的多个章节）—— 必须**全部触发，全部阅读**，不要因"已读过"跳过。
 2. **不确定时必读**：判断不确定该接口是否触发某个 Skill 时，**默认读取**而非默认跳过。读多不算错，漏读必出问题。
-3. **GET 接口跳过 `/api-idempotency`**：GET 天然幂等。
+3. **GET 接口跳过 `api-idempotency` skill**：GET 天然幂等。
 4. **生成时引用回 Skill**：每条用例的 `Category` 字段对应到 Skill 哪一章节（如 `边界值-整数型` / `枚举-非法值`），便于追溯策略来源。
 5. **Skill 与 PRD 冲突**：以 PRD 为准但需在用例中标注差异；若 PRD 不明确，进入【前置信息核查】流程向用户确认。
 
 ## 工作流程
 
-1. **解析输入**：读取测试分析、测试计划、接口文档和业务说明，识别 URL、Method、参数、Header/Auth、响应结构、错误码和业务约束。
-2. **🔴 前置信息核查**：按"前置信息核查清单"逐项判断，**有任一项缺失/模糊立即输出"待用户确认问题清单"并停止生成**，等待用户答复后再继续。
-3. **🔴 路由辅助 Skill**：根据"触发条件 → Skill 路由表"识别本接口命中的所有 Skill，**逐个完整阅读**对应 Skill 的全文，记录将要使用的章节。
-4. **🔴 校验功能用例归属**：读取项目根目录单一全局 `.case-index.json` 与功能用例文件，确认每个待生成接口用例归属的 FC ID 已存在；找不到 → 停止生成，提示用户先跑 `/gen-req-test-cases`。
-5. 搜索已有 `api_case`、接口自动化代码、core/flow/case/data_layer 和项目用例。
-6. 基于已确认的契约 + 已读取的 Skill 策略，生成具体用例；优先更新已有 Requirement——新增场景用 ADDED，变更场景用 MODIFIED。
-7. **架构分层落地**：在项目根目录下检查并创建 `core/`、`flow/`、`case/`、`data_layer/` 四层目录及其 `<模块名>` 子目录（含 `__init__.py`），按 core → data_layer → flow → case 顺序生成或更新文件，**4 个层级必须全部到位**，缺失层主动补齐最小骨架，禁止只生成 case 层。
-8. **同步双向索引**：更新 `.case-index.json` + 回写功能用例脑图的 `关联接口用例` 字段。
-9. 输出文件清单、覆盖统计和执行建议（清单中需明确每一层产出了哪些文件、本次调用了哪些辅助 Skill、生成的 AC ID 列表 + 各自归属的 FC）。
+1. **【硬门禁｜必须做】知识图谱预查**：先扫描 `knowledge/`，把命中的规则、契约、风险、教训整理为已知信息；遇到 conflict 立即停止并要求裁决。
+2. **解析输入**：读取测试分析、测试计划、接口文档和业务说明，识别 URL、Method、参数、Header/Auth、响应结构、错误码和业务约束。
+3. **【硬门禁｜必须做】前置信息核查**：按"前置信息核查清单"逐项判断，**有任一项缺失/模糊立即输出"待用户确认问题清单"并停止生成**，等待用户答复后再继续。
+4. **【硬门禁｜必须做】路由辅助 Skill**：根据"触发条件 → Skill 路由表"识别本接口命中的所有 Skill，**逐个完整阅读**对应 Skill 的全文，记录将要使用的章节。
+5. **【硬门禁｜必须做】校验功能用例归属**：读取项目根目录单一全局 `.case-index.json` 与功能用例文件，确认每个待生成接口用例归属的 FC ID 已存在；找不到 → 停止生成，提示用户先跑 `gen-req-test-cases` skill。
+6. 搜索已有 `api_case`、接口自动化代码、core/flow/case/data_layer 和项目用例。
+7. 基于已确认的契约 + 已读取的 Skill 策略，生成具体用例；优先更新已有 Requirement——新增场景用 ADDED，变更场景用 MODIFIED。
+8. **架构分层落地**：在项目根目录下检查并创建 `core/`、`flow/`、`case/`、`data_layer/` 四层目录及其 `<模块名>` 子目录（含 `__init__.py`），按 core → data_layer → flow → case 顺序生成或更新文件，**4 个层级必须全部到位**，缺失层主动补齐最小骨架，禁止只生成 case 层。
+9. **同步双向索引**：更新 `.case-index.json` + 回写功能用例脑图的 `关联接口用例` 字段。
+10. **按需报告**：如果用户要求执行测试、生成报告或查看报告，读取 `api-report` skill，按其 Allure 环境校验与报告生成流程处理。
+11. 输出文件清单、覆盖统计和执行建议（清单中需明确每一层产出了哪些文件、本次调用了哪些辅助 Skill、生成的 AC ID 列表 + 各自归属的 FC）。
 
 ## 自检清单（生成前 + 生成后 + 删改）
 
@@ -454,9 +457,10 @@ class TestPayrollApprove(TestBase):
 - [ ] 每条用例 `Category` 是否标注了对应的 Skill 章节来源？
 - [ ] 边界值用例是否覆盖了 Skill 中要求的所有数据类型分组（整数/小数/字符串/日期）？
 - [ ] 反向用例是否同时校验 `[接口]` 错误文案 + `[DB]` 未落库？
-- [ ] 写操作接口是否覆盖了 `/api-idempotency` 的流水幂等 + 状态幂等场景？
+- [ ] 写操作接口是否覆盖了 `api-idempotency` skill 的流水幂等 + 状态幂等场景？
 - [ ] 架构分层 core / flow / case / data_layer 是否齐全？
 - [ ] **每个 pytest 测试方法都打了 `@allure.tag("FC-...", "AC-...")` 双标签**，docstring 含 `CaseID/FunctionCaseID/Refs:` 三行？
+- [ ] 如用户要求执行/报告，是否已读取 `api-report` skill 并按 Allure 流程生成或查看报告？
 - [ ] **`.case-index.json` 已更新**：AC 节点写了 `function_case`，所属 FC 节点的 `api_cases` 数组已追加本 AC ID？
 - [ ] **功能用例脑图已回写**：对应 FC 节点的 `关联接口用例` 字段已追加本 AC ID + 场景简述？
 
@@ -468,10 +472,10 @@ class TestPayrollApprove(TestBase):
 
 ## 约束
 
-- **🔴 信息不全不得生成**：前置信息核查清单任一项缺失，必须先向用户确认，禁止凭"行业惯例"自动补全。
-- **🔴 必须先读 Skill 再写用例**：触发条件命中的辅助 Skill 必须完整阅读后再展开测试点，禁止跳过策略 Skill 直接生成。
-- **🔴 必须挂载功能用例**：每条 AC 必须有 `FunctionCaseID` 指向已存在的 FC；找不到 FC 时停止生成，禁止生成"无主"接口用例。
-- **🔴 双向索引必须同步**：spec.md / pytest 代码 / `.case-index.json` / 功能用例脑图四方关联信息必须一致。
+- **【硬门禁｜禁止做】信息不全不得生成**：前置信息核查清单任一项缺失，必须先向用户确认，禁止凭"行业惯例"自动补全。
+- **【硬门禁｜禁止做】不得跳过策略 Skill**：触发条件命中的辅助 Skill 必须完整阅读后再展开测试点，禁止跳过策略 Skill 直接生成。
+- **【硬门禁｜必须做】必须挂载功能用例**：每条 AC 必须有 `FunctionCaseID` 指向已存在的 FC；找不到 FC 时停止生成，禁止生成"无主"接口用例。
+- **【硬门禁｜必须做】双向索引必须同步**：spec.md / pytest 代码 / `.case-index.json` / 功能用例脑图四方关联信息必须一致。
 - **架构分层不得遗漏**：core / flow / case / data_layer 四层目录与本次模块对应的子目录必须齐全；任意一层缺失则视为生成不合格，必须补齐（哪怕是占位骨架）。
 - 生成代码必须可直接运行，无语法错误。
 - 每个测试方法独立可执行，避免隐式顺序依赖。

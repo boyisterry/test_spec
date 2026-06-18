@@ -15,6 +15,7 @@ describe('case-format-migration skill', () => {
     expect(fm, 'frontmatter block present').not.toBeNull();
     expect(fm![1]).toMatch(/^name:\s*case-format-migration\s*$/m);
     expect(fm![1]).toMatch(/^description:\s*.+/m);
+    expect(fm![1]).toMatch(/^\s+generatedBy:\s*"0\.1\.16"\s*$/m);
   });
 
   it('is registered as an always-on skill', () => {

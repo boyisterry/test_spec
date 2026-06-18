@@ -1,12 +1,12 @@
 ---
 name: ui-validation-strategy
-description: Web UI 验证测试策略参考，覆盖元素可见性、文本内容、表单输入限制、交互行为、URL/路由、网络请求、响应式布局、视觉一致性、可访问性、性能等 10 大类验证方法。每一项都按【适用场景 / 测试方法（含定位策略与造数） / 验证点（标注 [DOM]/[视觉]/[网络]/[Console]/[URL]/[Storage] 数据源） / 注意事项】四段呈现，并配 Playwright 代码示例。由 ui-playwright-test 按需调用，也可在为页面/组件设计 UI 测试用例时直接使用。
+description: Web UI 通用验证策略总册，覆盖元素可见性、文本内容、交互行为、URL/路由、网络请求成功路径、视觉一致性、可访问性、性能等通用验证方法，并为表单输入边界、异常处理、响应式兼容等专项场景提供路由指针。由 ui-playwright-test 按需调用，也可在为页面/组件设计 UI 测试用例时直接使用。
 license: MIT
 compatibility: Requires testspec CLI.
 metadata:
   author: testspec
   version: "1.0"
-  generatedBy: "0.1.11"
+  generatedBy: "0.1.16"
 ---
 
 # Web UI 验证策略
@@ -33,9 +33,9 @@ metadata:
 ## 一、元素可见性 / 存在性
 
 **适用场景**
-- ✅ 验证页面元素是否按预期渲染（按钮、表单、列表、弹窗、提示）
-- ✅ 验证基于权限/状态的元素显隐（管理员看到审批按钮，普通用户看不到）
-- ❌ 不适用：仅"长得像"的视觉验证（用截图比对处理）
+- 验证页面元素是否按预期渲染（按钮、表单、列表、弹窗、提示）
+- 验证基于权限/状态的元素显隐（管理员看到审批按钮，普通用户看不到）
+- 不适用：仅"长得像"的视觉验证（用截图比对处理）
 
 **测试方法**
 - **存在 vs 可见**：
@@ -54,7 +54,7 @@ metadata:
 ```python
 from playwright.sync_api import expect
 
-# ✅ 推荐：语义化定位 + auto-retry
+# 正确：推荐：语义化定位 + auto-retry
 def test_high_priv_role_sees_approval_button(high_priv_page):
     expect(high_priv_page.get_by_role("button", name="审批")).to_be_visible()
     expect(high_priv_page.get_by_role("button", name="驳回")).to_be_visible()
@@ -67,7 +67,7 @@ def test_list_renders_correct_count(page):
     page.goto("/orders")
     expect(page.locator("table tbody tr")).to_have_count(20)
 
-# ✅ 检查元素未被浮层遮挡
+# 正确：检查元素未被浮层遮挡
 def test_button_not_covered_by_overlay(page):
     btn = page.get_by_role("button", name="提交")
     box = btn.bounding_box()
@@ -80,19 +80,19 @@ def test_button_not_covered_by_overlay(page):
 ```
 
 **注意事项**
-- ⚠️ `toBeAttached()` ≠ `toBeVisible()`，需根据语义选择
-- ⚠️ `get_by_role` 优先（用户视角），`page.locator(".some-class")` 应是兜底
-- ⚠️ 弹窗动画期间元素可能"短暂可见"，必须等动画结束（`expect` 自动重试可缓解）
-- ⚠️ Shadow DOM 内元素需用 `>>>` 或 `locator(...).locator(...)` 穿透
+- 注意：`toBeAttached()` ≠ `toBeVisible()`，需根据语义选择
+- 注意：`get_by_role` 优先（用户视角），`page.locator(".some-class")` 应是兜底
+- 注意：弹窗动画期间元素可能"短暂可见"，必须等动画结束（`expect` 自动重试可缓解）
+- 注意：Shadow DOM 内元素需用 `>>>` 或 `locator(...).locator(...)` 穿透
 
 ---
 
 ## 二、文本内容 / 富文本
 
 **适用场景**
-- ✅ 验证页面提示文案、错误信息、按钮标签、表头列名
-- ✅ 验证国际化文案（不同 locale 下的展示）
-- ❌ 不适用：富文本编辑器内部 HTML 校验（应单独用编辑器单测）
+- 验证页面提示文案、错误信息、按钮标签、表头列名
+- 验证国际化文案（不同 locale 下的展示）
+- 不适用：富文本编辑器内部 HTML 校验（应单独用编辑器单测）
 
 **测试方法**
 - **精确文本**：`toHaveText("具体文案")`
@@ -118,7 +118,7 @@ def test_form_validation_message(page):
     page.get_by_label("驳回原因").fill("")
     page.get_by_role("button", name="确认驳回").click()
     err = page.locator(".el-form-item__error").first
-    expect(err).to_contain_text("驳回原因不能为空")  # ✅ 必须含字段名 + 原因
+    expect(err).to_contain_text("驳回原因不能为空")  # 正确：必须含字段名 + 原因
 
 def test_list_item_texts(page):
     rows = page.locator("table tbody tr")
@@ -128,86 +128,37 @@ def test_list_item_texts(page):
 ```
 
 **注意事项**
-- ⚠️ 文案改造频繁的项目用 `data-testid` 锚定 + 子串断言，避免文案微调即破例
-- ⚠️ i18n 项目应在测试中**显式设置 locale**，断言对应语言文本
-- ⚠️ 富文本（带 HTML 标签）用 `innerHTML` 比对前需做格式化，否则空白差异会失败
+- 注意：文案改造频繁的项目用 `data-testid` 锚定 + 子串断言，避免文案微调即破例
+- 注意：i18n 项目应在测试中**显式设置 locale**，断言对应语言文本
+- 注意：富文本（带 HTML 标签）用 `innerHTML` 比对前需做格式化，否则空白差异会失败
 
 ---
 
-## 三、表单输入限制
+## 三、表单输入限制（路由指针）
+
+表单输入限制 / 边界值策略以 `ui-boundary-validation` skill 为唯一事实源。
 
 **适用场景**
-- ✅ 验证字段长度上限、字符限制、格式校验、必填项
-- ✅ 验证输入实时反馈（如字符计数、格式错误高亮）
-- ✅ 验证禁用/只读字段不可输入
+- 页面存在数值、长度、日期/时间、枚举、必填、默认值、格式校验、只读/禁用输入。
+- 需要生成具体边界值、非法字符、日期边界、必填空值、默认值或格式校验用例。
 
-**测试方法**
+**处理规则**
+- 本总册只负责识别"这是输入边界专项场景"并记录验证点数据源 `[DOM]` / `[网络]`。
+- 命中本节任一场景时，必须完整读取 `ui-boundary-validation` skill；具体取值集、参数化方法、Playwright 示例和注意事项都以该专项 skill 为准。
+- 禁止在本总册重复维护 `Min/Max`、长度、emoji、零宽字符、日期、枚举、必填等细节，避免与专项 skill 不一致。
 
-按字段类型分别造数：
-
-- **数值字段**
-  - 取值集：`Min-1 / Min / Min+1 / Max-1 / Max / Max+1`
-  - 非法值：负号、小数点位置、科学计数法 `1e10`、字母
-- **文本字段**
-  - 长度集：`length = 0 / 1 / Min / Max / Max+1`
-  - 字符集：英文 / 中文 / emoji 😀 / 全角空格 / 零宽字符 `\u200b` / 控制字符
-  - 注入字符：`<script>` / `' OR 1=1`
-- **日期/时间字段**
-  - 闰年 `2024-02-29` vs `2023-02-29`
-  - 日历控件不可选日期（如禁用过去时间）
-- **下拉/单选/多选**
-  - 默认值、未选状态、超出范围（程序化设置非法值）
-
-**验证点**
-- 长度上限实时拦截：`[DOM]` 输入第 `Max+1` 个字符时，`input.value.length === Max`（被截断）或显示警告
-- 字符计数：`[DOM]` 计数器实时更新（`200/200`）
-- 格式错误：`[DOM]` 失焦后显示错误样式（`is-error` class 或边框变红）+ 错误文案
-- 禁用字段：`[DOM]` `isDisabled() === true`，且 `fill()` 应抛错
-- 必填提示：`[DOM]` 提交时显示"X 不能为空"
-
-**代码示例**
-```python
-@pytest.mark.parametrize("input_value, expected_value, expect_warning", [
-    ("a" * 199, "a" * 199, False),     # Max-1
-    ("a" * 200, "a" * 200, False),     # Max
-    ("a" * 201, "a" * 200, True),      # Max+1：被截断 + 显示警告
-])
-def test_textarea_length_limit(page, input_value, expected_value, expect_warning):
-    field = page.get_by_label("驳回原因")
-    field.fill(input_value)
-    actual = field.input_value()
-    assert actual == expected_value, f"[DOM] 实际值长度={len(actual)}，应={len(expected_value)}"
-    counter = page.get_by_test_id("char-counter")
-    expect(counter).to_have_text(f"{len(expected_value)}/200")
-    if expect_warning:
-        expect(page.locator(".limit-warning")).to_be_visible()
-
-def test_amount_format_validation(page):
-    field = page.get_by_label("金额")
-    field.fill("abc")
-    field.blur()
-    expect(page.locator(".el-form-item__error")).to_contain_text("金额必须为数字")
-
-def test_disabled_field_cannot_be_edited(page):
-    field = page.get_by_label("订单号")
-    expect(field).to_be_disabled()
-    with pytest.raises(Exception):
-        field.fill("modified")  # disabled 字段 fill 应抛错
-```
-
-**注意事项**
-- ⚠️ `fill()` 在某些 Vue/React 受控组件下不触发 `change` 事件，需用 `type()` 逐字符或 JS setter
-- ⚠️ 中英文混合长度计算需明确"按字符还是按字节"（前后端必须一致）
-- ⚠️ emoji 在不同浏览器下字符长度不同（surrogate pair）
+**验证点占位**
+- `[DOM]` 字段值、错误样式、错误文案、字符计数、禁用/只读状态。
+- `[网络]` 提交请求是否携带预期字段，非法输入时请求是否未发出或被拒绝。
 
 ---
 
 ## 四、交互行为 / 状态变化
 
 **适用场景**
-- ✅ 验证按钮点击、链接跳转、悬浮提示、键盘快捷键
-- ✅ 验证表单提交、弹窗确认/取消、列表选择/批量操作
-- ✅ 验证拖拽、上传、滚动加载
+- 验证按钮点击、链接跳转、悬浮提示、键盘快捷键
+- 验证表单提交、弹窗确认/取消、列表选择/批量操作
+- 验证拖拽、上传、滚动加载
 
 **测试方法**
 - **单击**：`click()` + 等待 `[DOM]` 状态变化或 `[URL]` 变化
@@ -254,18 +205,18 @@ def test_keyboard_enter_submits(page):
 ```
 
 **注意事项**
-- ⚠️ 异步操作必须用 `expect()` auto-retry，不要 `sleep`
-- ⚠️ Element UI 的 `$confirm` 弹窗在 body 末端渲染，不在原组件内，需用 `.el-message-box__wrapper` 定位
-- ⚠️ 拖拽在 Webkit / Chromium / Firefox 下行为可能略有差异，验证时跨浏览器跑
+- 注意：异步操作必须用 `expect()` auto-retry，不要 `sleep`
+- 注意：Element UI 的 `$confirm` 弹窗在 body 末端渲染，不在原组件内，需用 `.el-message-box__wrapper` 定位
+- 注意：拖拽在 Webkit / Chromium / Firefox 下行为可能略有差异，验证时跨浏览器跑
 
 ---
 
 ## 五、URL / 路由 / 历史栈
 
 **适用场景**
-- ✅ 验证页面跳转、SPA 路由切换、Tab 切换
-- ✅ 验证浏览器前进后退
-- ✅ 验证 URL 参数（query / hash）的读写
+- 验证页面跳转、SPA 路由切换、Tab 切换
+- 验证浏览器前进后退
+- 验证 URL 参数（query / hash）的读写
 
 **测试方法**
 - **全页跳转**：`expect(page).toHaveURL("...")`
@@ -309,31 +260,32 @@ def test_back_restores_previous_state(page):
 ```
 
 **注意事项**
-- ⚠️ SPA hash 路由变化不触发 Playwright 的 `waitForURL`——必须轮询
-- ⚠️ `page.url` 在导航过程中可能短暂为空，try/except 包裹
-- ⚠️ 部分系统使用 history mode，`#` 前后行为不同，先弄清前端路由策略
+- 注意：SPA hash 路由变化不触发 Playwright 的 `waitForURL`——必须轮询
+- 注意：`page.url` 在导航过程中可能短暂为空，try/except 包裹
+- 注意：部分系统使用 history mode，`#` 前后行为不同，先弄清前端路由策略
 
 ---
 
 ## 六、网络请求 / 接口契约
 
 **适用场景**
-- ✅ 验证操作后正确发出请求、参数正确、不重复发出
-- ✅ 验证服务端响应被正确处理（成功/失败分支）
-- ✅ Mock 接口响应做异常路径测试（断网、超时、500）
+- 验证操作后正确发出请求、参数正确、不重复发出
+- 验证服务端成功响应被正确处理
+- 验证请求与接口契约一致（URL / Method / Header / Body / Status）
+- 不适用：4xx/5xx、断网、超时、空状态、降级渲染等异常分支统一转入 `ui-exception-handling` skill
 
 **测试方法**
 - **监听请求**：`page.on("request", ...)` 或 `page.expect_request()`
 - **监听响应**：`page.on("response", ...)` 或 `page.expect_response()`
 - **路由拦截 + Mock**：`page.route("**/api/orders", lambda r: r.fulfill(...))`
-- **断网模拟**：`context.set_offline(True)`
-- **慢网络**：`context.route` 中加 `wait_for_timeout` 延迟响应
+- **成功路径 Mock**：仅用于稳定成功响应、分页响应、契约字段验证；异常响应路由到 `ui-exception-handling` skill
 
 **验证点**
 - 请求次数：`[网络]` 单次操作仅发出 1 次（防双击重复提交）
 - 请求参数：`[网络]` POST body 字段值与表单输入一致
-- 错误处理：`[网络]` 5xx 时 `[DOM]` 显示友好提示而非崩溃
+- 响应处理：`[网络]` 2xx 响应后 `[DOM]` 状态、列表、提示文案正确更新
 - 取消操作不发请求：`[网络]` 用例期间请求列表为空
+- 异常响应路由：4xx/5xx、断网、超时、空状态、降级渲染统一转入 `ui-exception-handling` skill
 
 **代码示例**
 ```python
@@ -357,15 +309,6 @@ def test_request_payload(page):
     assert body["order_id"] == "T001"
     assert body["action"] == "APPROVE"
 
-def test_500_shows_friendly_error(page):
-    page.route("**/api/approve", lambda r: r.fulfill(status=500, body='{"msg": "Server Error"}'))
-    page.goto("/orders/T001")
-    page.get_by_role("button", name="审批通过").click()
-    # 不能崩溃 / 白屏
-    expect(page.locator(".el-message--error")).to_contain_text("操作失败，请稍后重试")
-    # 按钮恢复可点
-    expect(page.get_by_role("button", name="审批通过")).to_be_enabled()
-
 def test_cancel_does_not_call_api(page):
     requests = []
     page.on("request", lambda req: requests.append(req) if "/api/approve" in req.url else None)
@@ -376,63 +319,33 @@ def test_cancel_does_not_call_api(page):
 ```
 
 **注意事项**
-- ⚠️ 防止"双击重复提交"是常见 UI 缺陷，**必须**用请求计数验证
-- ⚠️ `expect_request` 仅捕获一次，要捕获多次用 `page.on` 累积
-- ⚠️ 路由 mock 必须在 `page.goto` 之前注册，否则首屏请求漏拦截
+- 注意：防止"双击重复提交"是常见 UI 缺陷，**必须**用请求计数验证
+- 注意：`expect_request` 仅捕获一次，要捕获多次用 `page.on` 累积
+- 注意：路由 mock 必须在 `page.goto` 之前注册，否则首屏请求漏拦截
+- 注意：错误提示、重试、降级、断网和超时不在本节展开，必须读取 `ui-exception-handling` skill
 
 ---
 
-## 七、响应式布局 / 多视口
+## 七、响应式布局 / 多视口（路由指针）
+
+响应式布局、多视口、跨浏览器、DPR、字体、移动端触屏和视觉回归策略以 `ui-compatibility-test` skill 为唯一事实源。
 
 **适用场景**
-- ✅ 验证页面在不同分辨率（手机/平板/桌面）下布局正确
-- ✅ 验证侧边栏折叠、表格横向滚动、列隐藏
+- 用户提到移动端、平板、桌面断点、横竖屏、DPR、字体回退、浏览器兼容或视觉回归。
+- 页面在不同视口下存在侧边栏折叠、表格横向滚动、列隐藏、移动菜单、触屏手势等差异。
 
-**测试方法**
-- **设置视口**：`page.set_viewport_size({"width": 375, "height": 667})`
-- **遍历断点**：mobile（375）/ tablet（768）/ desktop（1280）/ wide（1920）
-- **DPR 测试**：`device_scale_factor` 模拟高清屏
-
-**验证点**
-- 元素显隐：`[DOM]` 桌面侧边栏可见，移动端为汉堡菜单
-- 布局结构：`[DOM]` 表格列在窄屏下隐藏部分列
-- 视觉回归：`[视觉]` 截图比对（关键页面 + 关键断点）
-
-**代码示例**
-```python
-@pytest.mark.parametrize("viewport,expect_sidebar_visible,expect_hamburger_visible", [
-    ({"width": 375, "height": 667}, False, True),    # mobile
-    ({"width": 1280, "height": 800}, True, False),   # desktop
-])
-def test_responsive_navigation(page, viewport, expect_sidebar_visible, expect_hamburger_visible):
-    page.set_viewport_size(viewport)
-    page.goto("/dashboard")
-    sidebar = page.get_by_test_id("sidebar")
-    hamburger = page.get_by_test_id("hamburger-menu")
-    if expect_sidebar_visible:
-        expect(sidebar).to_be_visible()
-    else:
-        expect(sidebar).not_to_be_visible()
-    if expect_hamburger_visible:
-        expect(hamburger).to_be_visible()
-
-def test_visual_regression(page):
-    page.goto("/dashboard")
-    expect(page).to_have_screenshot("dashboard.png", max_diff_pixel_ratio=0.01)
-```
-
-**注意事项**
-- ⚠️ 视觉回归基线图必须人工审核，CI 上自动生成可能引入错误基线
-- ⚠️ 不同 OS / 浏览器渲染字体不同，跨平台 `max_diff_pixel_ratio` 需放宽
-- ⚠️ 切换视口后元素位置变化，等 `expect()` auto-retry，避免 `sleep`
+**处理规则**
+- 本总册只负责标记数据源 `[DOM]` / `[视觉]`，并提示需要进入兼容专项。
+- 命中本节任一场景时，必须完整读取 `ui-compatibility-test` skill；断点集合、浏览器矩阵、截图基线、DPR 与字体策略均以该专项 skill 为准。
+- 禁止在本总册重复维护 viewport 参数表、截图阈值、跨浏览器差异等细节，避免与专项 skill 不一致。
 
 ---
 
 ## 八、控制台 / 错误监控
 
 **适用场景**
-- ✅ 验证页面操作过程中无 JS 错误
-- ✅ 验证关键业务日志被打印（用于审计/调试）
+- 验证页面操作过程中无 JS 错误
+- 验证关键业务日志被打印（用于审计/调试）
 
 **测试方法**
 - **监听 console**：`page.on("console", lambda msg: ...)`
@@ -459,17 +372,17 @@ def test_no_console_errors_during_workflow(page):
 ```
 
 **注意事项**
-- ⚠️ 第三方脚本（埋点、广告）的 console 错误需过滤，避免误报
-- ⚠️ `pageerror` 与 `console.error` 是两类事件，都要监听
+- 注意：第三方脚本（埋点、广告）的 console 错误需过滤，避免误报
+- 注意：`pageerror` 与 `console.error` 是两类事件，都要监听
 
 ---
 
 ## 九、可访问性（a11y）
 
 **适用场景**
-- ✅ 验证关键页面满足无障碍标准（WCAG）
-- ✅ 验证键盘可达性、屏幕阅读器友好性
-- ❌ 不适用：纯样式微调（用视觉回归）
+- 验证关键页面满足无障碍标准（WCAG）
+- 验证键盘可达性、屏幕阅读器友好性
+- 不适用：纯样式微调（用视觉回归）
 
 **测试方法**
 - **axe-playwright**：`pip install axe-playwright-python`，注入 axe-core 扫描
@@ -502,16 +415,16 @@ def test_keyboard_can_reach_submit(page):
 ```
 
 **注意事项**
-- ⚠️ 自动扫描只能覆盖约 30% 无障碍问题，剩余需人工审查
-- ⚠️ 中文 lang 属性必须设置（`<html lang="zh-CN">`），否则屏幕阅读器朗读异常
+- 注意：自动扫描只能覆盖约 30% 无障碍问题，剩余需人工审查
+- 注意：中文 lang 属性必须设置（`<html lang="zh-CN">`），否则屏幕阅读器朗读异常
 
 ---
 
 ## 十、性能 / 加载时长
 
 **适用场景**
-- ✅ 验证关键页面加载时长不超出阈值
-- ✅ 验证慢请求时的加载态展示
+- 验证关键页面加载时长不超出阈值
+- 验证慢请求时的加载态展示
 
 **测试方法**
 - **Performance API**：`page.evaluate("() => performance.timing")` 取 `domContentLoadedEventEnd - navigationStart`
@@ -538,12 +451,13 @@ def test_loading_indicator_during_slow_request(page):
     expect(page.locator(".el-loading-mask")).to_be_visible()
     # 加载完成
     expect(page.locator(".el-loading-mask")).not_to_be_visible(timeout=10000)
-    expect(page.locator("table tbody tr")).to_have_count_greater_than(0)
+    rows = page.locator("table tbody tr")
+    assert rows.count() > 0, "[数据] 表格应至少展示 1 行数据"
 ```
 
 **注意事项**
-- ⚠️ 性能断言阈值需结合实际生产数据设定，CI 环境本身慢，不要直接抄生产 SLA
-- ⚠️ 性能用例放单独的 pytest mark，不与功能用例混跑
+- 注意：性能断言阈值需结合实际生产数据设定，CI 环境本身慢，不要直接抄生产 SLA
+- 注意：性能用例放单独的 pytest mark，不与功能用例混跑
 
 ---
 
@@ -569,13 +483,13 @@ def test_loading_indicator_during_slow_request(page):
 #### 1. 必须用 auto-retry 断言
 
 ```python
-# ❌ 错误：手动 sleep + 断言（不稳定）
+# 错误：错误：手动 sleep + 断言（不稳定）
 import time
 page.click("button")
 time.sleep(1)
 assert page.locator(".message").text_content() == "成功"
 
-# ✅ 正确：expect 自动重试
+# 正确：正确：expect 自动重试
 page.click("button")
 expect(page.locator(".message")).to_have_text("成功")  # 默认最多 5s 重试
 ```

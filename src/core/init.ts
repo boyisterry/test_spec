@@ -477,7 +477,7 @@ export class InitCommand {
       for (const dir of directories) {
         await FileSystemUtils.createDirectory(dir);
       }
-      // Knowledge graph skeleton (consumed by /knowledge-archive skill).
+      // Knowledge graph skeleton (consumed by `knowledge-archive` skill).
       // Lives at <projectPath>/knowledge/ alongside function_case/ / api_case/
       // so the business knowledge base is shared across AI tools and committed
       // to git, unlike the tool-private (and typically gitignored) `.claude/`.
@@ -503,7 +503,7 @@ export class InitCommand {
       await FileSystemUtils.createDirectory(dir);
     }
 
-    // Knowledge graph skeleton (consumed by /knowledge-archive skill).
+    // Knowledge graph skeleton (consumed by `knowledge-archive` skill).
     // Lives at <projectPath>/knowledge/ alongside function_case/ / api_case/
     // so the business knowledge base is shared across AI tools and committed
     // to git, unlike the tool-private (and typically gitignored) `.claude/`.

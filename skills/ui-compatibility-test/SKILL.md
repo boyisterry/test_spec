@@ -6,7 +6,7 @@ compatibility: Requires testspec CLI.
 metadata:
   author: testspec
   version: "1.0"
-  generatedBy: "0.1.11"
+  generatedBy: "0.1.16"
 ---
 
 # Web UI 多端兼容与跨浏览器专项策略
@@ -24,9 +24,9 @@ metadata:
 ## 一、响应式布局 / 多视口
 
 **适用场景**
-- ✅ 同一页面需在 mobile / tablet / desktop 下正确展示
-- ✅ 侧边栏折叠、表格横向滚动、列隐藏
-- ✅ Modal、Drawer 在小屏下的尺寸适配
+- 同一页面需在 mobile / tablet / desktop 下正确展示
+- 侧边栏折叠、表格横向滚动、列隐藏
+- Modal、Drawer 在小屏下的尺寸适配
 
 **测试方法**
 
@@ -92,18 +92,18 @@ def test_text_ellipsis_on_narrow_viewport(page):
 ```
 
 **注意事项**
-- ⚠️ 切视口后等 `expect()` auto-retry，避免 sleep
-- ⚠️ 移动端触屏元素最小尺寸 44x44px（Apple HIG）
-- ⚠️ 视口高度也要测（部分弹窗在小高度下被切割）
+- 注意：切视口后等 `expect()` auto-retry，避免 sleep
+- 注意：移动端触屏元素最小尺寸 44x44px（Apple HIG）
+- 注意：视口高度也要测（部分弹窗在小高度下被切割）
 
 ---
 
 ## 二、跨浏览器渲染差异
 
 **适用场景**
-- ✅ 关键页面在 Chromium / Firefox / Webkit 下都要正常
-- ✅ CSS 高级特性（grid / flex gap / backdrop-filter）的兼容
-- ✅ 表单控件原生样式差异
+- 关键页面在 Chromium / Firefox / Webkit 下都要正常
+- CSS 高级特性（grid / flex gap / backdrop-filter）的兼容
+- 表单控件原生样式差异
 
 **测试方法**
 
@@ -145,18 +145,18 @@ def test_visual_consistency_dashboard(page, browser_name):
 ```
 
 **注意事项**
-- ⚠️ 视觉回归基线图按浏览器分别保存（Webkit 字体渲染与 Chromium 略不同）
-- ⚠️ 移动端 Webkit 在 iOS 上的行为与桌面 Webkit 不完全一致，移动场景用 `device_descriptors`
-- ⚠️ Firefox 的某些 CSS 默认值与 Chromium 不同（如 `outline`），需明确
+- 注意：视觉回归基线图按浏览器分别保存（Webkit 字体渲染与 Chromium 略不同）
+- 注意：移动端 Webkit 在 iOS 上的行为与桌面 Webkit 不完全一致，移动场景用 `device_descriptors`
+- 注意：Firefox 的某些 CSS 默认值与 Chromium 不同（如 `outline`），需明确
 
 ---
 
 ## 三、DPR 高清屏
 
 **适用场景**
-- ✅ Retina / 2x / 3x 屏幕
-- ✅ 图片清晰度（1x vs 2x）
-- ✅ 1px 边框在 DPR > 1 下的细线效果
+- Retina / 2x / 3x 屏幕
+- 图片清晰度（1x vs 2x）
+- 1px 边框在 DPR > 1 下的细线效果
 
 **测试方法**
 
@@ -200,17 +200,17 @@ def test_1px_border_thin_line(page):
 ```
 
 **注意事项**
-- ⚠️ srcset / picture 标签的兼容性要验证
-- ⚠️ 部分浏览器对 `device_scale_factor` 的支持差异
+- 注意：srcset / picture 标签的兼容性要验证
+- 注意：部分浏览器对 `device_scale_factor` 的支持差异
 
 ---
 
 ## 四、移动端触屏交互
 
 **适用场景**
-- ✅ 移动端原生交互（tap / swipe / pinch）
-- ✅ 横竖屏切换
-- ✅ 软键盘弹出后布局
+- 移动端原生交互（tap / swipe / pinch）
+- 横竖屏切换
+- 软键盘弹出后布局
 
 **测试方法**
 
@@ -272,18 +272,18 @@ def test_input_focus_scrolls_to_view(page):
 ```
 
 **注意事项**
-- ⚠️ Playwright 的 touchscreen 模拟与真机有差异，复杂手势建议真机或云测平台补充
-- ⚠️ iOS Safari 的滚动惯性、橡皮筋效果在 Webkit 中不完全模拟
-- ⚠️ 软键盘处理是移动端高频 bug
+- 注意：Playwright 的 touchscreen 模拟与真机有差异，复杂手势建议真机或云测平台补充
+- 注意：iOS Safari 的滚动惯性、橡皮筋效果在 Webkit 中不完全模拟
+- 注意：软键盘处理是移动端高频 bug
 
 ---
 
 ## 五、字体 / 国际化 / 字符渲染
 
 **适用场景**
-- ✅ 系统支持中英文（甚至日韩等多语言）
-- ✅ 主字体加载失败时的字体回退
-- ✅ 不同 OS 下默认字体差异
+- 系统支持中英文（甚至日韩等多语言）
+- 主字体加载失败时的字体回退
+- 不同 OS 下默认字体差异
 
 **测试方法**
 
@@ -327,17 +327,17 @@ def test_rtl_layout(page):
 ```
 
 **注意事项**
-- ⚠️ `<html lang="zh-CN">` 设置必须正确，否则屏幕阅读器朗读异常
-- ⚠️ 字体加载用 `font-display: swap` 避免 FOIT（不可见文本闪烁）
-- ⚠️ RTL 不是简单镜像，部分 UI（如时间轴）逻辑不变
+- 注意：`<html lang="zh-CN">` 设置必须正确，否则屏幕阅读器朗读异常
+- 注意：字体加载用 `font-display: swap` 避免 FOIT（不可见文本闪烁）
+- 注意：RTL 不是简单镜像，部分 UI（如时间轴）逻辑不变
 
 ---
 
 ## 六、视觉回归
 
 **适用场景**
-- ✅ 关键页面的布局/样式回归
-- ✅ 对比上次基线图，确保 UI 未发生预期外变化
+- 关键页面的布局/样式回归
+- 对比上次基线图，确保 UI 未发生预期外变化
 
 **测试方法**
 
@@ -364,17 +364,17 @@ def test_button_component_visual(page):
 ```
 
 **注意事项**
-- ⚠️ 视觉回归基线图必须人工审核，CI 上自动生成可能引入错误基线
-- ⚠️ 跨 OS 字体渲染差异大，CI 镜像要固定
-- ⚠️ 不要把动态内容（时间戳、随机 ID）纳入截图
+- 注意：视觉回归基线图必须人工审核，CI 上自动生成可能引入错误基线
+- 注意：跨 OS 字体渲染差异大，CI 镜像要固定
+- 注意：不要把动态内容（时间戳、随机 ID）纳入截图
 
 ---
 
 ## 七、IE / 老版浏览器降级（如业务支持）
 
 **适用场景**
-- ✅ 业务声明支持 IE11 / Edge Legacy（多见于政府/企业系统）
-- ❌ 现代 SaaS 通常不再支持，可跳过本节
+- 业务声明支持 IE11 / Edge Legacy（多见于政府/企业系统）
+- 不适用：现代 SaaS 通常不再支持，可跳过本节
 
 **测试方法**
 
@@ -388,8 +388,8 @@ def test_button_component_visual(page):
 - 降级 UI：`[DOM]` 高级特效（动画、shadow）降级为简单样式
 
 **注意事项**
-- ⚠️ Playwright 不支持 IE，需用云测平台（BrowserStack / Sauce Labs）补充
-- ⚠️ 现代项目可考虑直接放弃 IE 支持，只做"提示升级"
+- 注意：Playwright 不支持 IE，需用云测平台（BrowserStack / Sauce Labs）补充
+- 注意：现代项目可考虑直接放弃 IE 支持，只做"提示升级"
 
 ---
 

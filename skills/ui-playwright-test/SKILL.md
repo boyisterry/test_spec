@@ -6,7 +6,7 @@ compatibility: Requires testspec CLI.
 metadata:
   author: testspec
   version: "1.0"
-  generatedBy: "0.1.11"
+  generatedBy: "0.1.16"
 ---
 
 # UI 自动化用例生成 Skill（Playwright + pytest + allure，v3）
@@ -86,9 +86,9 @@ ui_cases/<一级模块>/
 
 ---
 
-## 格式预检（强制前置）
+## 格式预检（【硬门禁｜禁止做】）
 
-> 生成前必须先确认项目用例产物不是旧「需求名」结构。出现以下任一旧格式信号，立即 STOP，先运行 `case-format-migration` skill 完成迁移，再回到本 skill 生成：
+> 【硬门禁｜禁止做】不得跳过格式预检。生成前必须先确认项目用例产物不是旧「需求名」结构；出现以下任一旧格式信号，立即 STOP，先运行 `case-format-migration` skill 完成迁移，再回到本 skill 生成：
 > - 存在 `function_case/<X>/<X>功能测试用例脑图.md`（带需求名的单一脑图文件）。
 > - 存在任意 `function_case/<X>/.case-index.json`（per-requirement 旧索引）。
 > - 接口/UI 用例仍以需求名作为顶层目录（`api_case/<X>/`、`ui_cases/<X>/`，其中 `<X>` 是需求名而非一级模块）。
@@ -98,6 +98,12 @@ ui_cases/<一级模块>/
 ---
 
 ## §4. 环境准备
+
+### 路径占位符约定
+
+- `<skill_dir>` = 当前 `ui-playwright-test` skill 根目录，目录内应包含 `SKILL.md`、`lib/`、`templates/`。
+- 在源码仓库内运行时，通常可用 `skills/ui-playwright-test` 替换 `<skill_dir>`；在安装后的工具环境中，必须替换为实际安装路径。
+- 下方命令示例保留 `<skill_dir>` 是为了兼容源码包、npm 包和工具缓存目录三种运行位置。
 
 **所有依赖统一装进项目级 venv**，绝不污染系统 Python。skill 第一次运行先调：
 
@@ -170,9 +176,9 @@ python <skill_dir>/lib/regression.py --dir ui_cases/<一级模块> --browser-cha
 
 ## §7. 阶段 0 — Preflight（开工前对齐）
 
-### 7.1 知识图谱预查（强制最先执行）
+### 7.1 知识图谱预查（【硬门禁｜必须做】）
 
-> 在执行下方"环境校验"和"前置信息核查"之前，**必须先扫描** `knowledge/` 知识图谱（由 `/knowledge-archive` 沉淀），把命中本任务的已知 UI 流程/字段限制/状态显隐规则/教训/风险作为"已知信息"自动填入核查表。
+> 【硬门禁｜必须做】必须先扫描 `knowledge/`。在执行下方"环境校验"和"前置信息核查"之前，先把命中本任务的已知 UI 流程/字段限制/状态显隐规则/教训/风险作为"已知信息"自动填入核查表。
 
 #### 扫描步骤
 
@@ -193,13 +199,13 @@ python <skill_dir>/lib/regression.py --dir ui_cases/<一级模块> --browser-cha
 - **已 active 的字段约束**自动填入"字段输入限制"核查项（无需重复问用户）
 - **已 active 的状态机**自动填入"状态显隐规则"核查项
 - **lessons/risks** 必须**强制覆盖到本次 UI 用例**（如"防双击"教训命中 → 必须生成连续点击测试）
-- 如果某节点 `status: conflict` → **必须先停止任务**，引导用户走 `/knowledge-archive` 解决冲突
+- 如果某节点 `status: conflict` → **必须先停止任务**，引导用户走 `knowledge-archive` skill 解决冲突
 - 如果某节点 `status: deprecated` → 不使用，但提示用户旧规则的存在
 - 知识库为空或无命中 → 静默跳过本节，按正常前置核查流程继续
 
 #### 引用回写
 
-每条生成的 Playwright 用例必须在 docstring / Allure 注解中**反向引用**命中的知识节点 id（例：`# Refs: knowledge/lessons/double-click-prevention.md`），便于后续 `/knowledge-archive` 归档时追溯。
+每条生成的 Playwright 用例必须在 docstring / Allure 注解中**反向引用**命中的知识节点 id（例：`# Refs: knowledge/lessons/double-click-prevention.md`），便于后续 `knowledge-archive` skill 归档时追溯。
 
 ### 7.2 环境校验
 
@@ -223,7 +229,7 @@ python <skill_dir>/lib/env_check.py --require-env
 - 全部齐 → 退出 0，进入 Explore。
 - 缺任一必填 → 非零退出，把缺哪个变量、`! export ...` 命令一字不差地告诉用户，等用户补齐。
 
-### 7.3 前置信息核查（强制门禁）
+### 7.3 前置信息核查（【硬门禁｜必须做】）
 
 > **生成前必读**：在生成任何 UI 测试代码之前，必须按下表逐项核查输入信息是否齐全。**任何一项缺失或模糊，必须停止生成、列出"待确认问题清单"向用户书面确认，得到答复后再继续。** 严禁基于猜测、行业惯例或截图推断"自动补全"测试点（特别是字段限制、状态显隐、错误文案、跨视口行为）。
 
@@ -334,7 +340,7 @@ python <skill_dir>/lib/explorer.py --dir _explore close
 - 弹窗/对话框处理方式
 - Vue/React 组件实例访问方式（`__vue__` 等）
 
-### 8.5 状态机
+### 8.4 状态机
 
 ```
 pending  --(全部步骤通过)-->  passed
@@ -461,7 +467,7 @@ python <skill_dir>/lib/regression.py --dir ui_cases/<一级模块> \
 
 ### 环境要求
 
-- Python 3.12+ （conda 环境 `tp`）
+- Python 3.12+
 - Playwright 版本必须与本地 chromium 匹配（如 playwright 1.55.0 → chromium-1208）
 - 安装：`pip install -r requirements.txt && playwright install chromium`
 
@@ -470,13 +476,9 @@ python <skill_dir>/lib/regression.py --dir ui_cases/<一级模块> \
 ```bash
 # 运行测试（有头模式，用户可观察浏览器操作）
 python -m pytest test_xxx.py --alluredir=./allure-results --headed -v
-
-# 生成 Allure HTML 报告
-allure generate ./allure-results -o ./allure-report --clean
-
-# 打开报告
-allure open ./allure-report -p 8088
 ```
+
+如需生成或打开 Allure HTML 报告，读取 `api-report` skill，并按其统一的 `allure-results/`、`allure-report/`、`--clean`、端口与平台命令约定执行。`ui-playwright-test` 只负责生成 pytest UI 用例和 `allure-results/`，不维护 `allure generate/open` 命令。
 
 > **注意**：不能直接 `python test_xxx.py`，必须用 `python -m pytest`。
 
@@ -563,7 +565,9 @@ class TestListFilter:
 
 ---
 
-## §14. 移动 Web 配置
+## §14. 移动 Web 执行接线
+
+本节只定义移动 Web 的执行接线，不定义移动端测试策略。移动端触屏、横竖屏、软键盘、DPR、浏览器矩阵和视觉断言策略以 `ui-compatibility-test` skill 为唯一事实源；命中这些场景时必须读取该专项 skill。
 
 `conftest.py` 暴露 `--device` 选项与 `browser_context_args` fixture：
 
@@ -594,23 +598,23 @@ Explore 端：`explorer.py init/open` 加 `--device "iPhone 13"`。
 ---
 
 
-## §17. 用例 ID 与关联管理（强制规范）
+## §15. 用例 ID 与关联管理（【硬门禁｜必须做】）
 
 > **目的**：UI 用例必须显式归属于一个功能用例（1 FC : N UC），形成 FC ↔ UC 双向追溯。本节是 `gen-req-test-cases` / `api-test-case-generator` / `ui-playwright-test` 三方共用契约。
 
-### 17.1 ID 规则
+### 15.1 ID 规则
 
 - UI 用例 ID：`UC- + sha1(module_slug + "/" + test函数名).hexdigest()[:6].upper()`，如 `UC-789ABC`。其中 `module_slug` 为二级模块的 slug 化名称（如"调价"→ `tiao_jia`），与 `cases/test_<module_slug>.py` 文件名一致。
 - 同 hash 冲突时尾部追加 `-2`/`-3`。
 - 重命名测试函数或模块重命名时**保留原 ID**（仅更新元数据），避免反向引用失效。
 
-### 17.2 关联基数与归属
+### 15.2 关联基数与归属
 
 - 每条 UC **必须**有 `FunctionCaseID` 指向恰好 1 个已存在的 FC。
 - 1 个 FC 可挂 N 条 UC（不同浏览器/不同视口/不同子流程可拆多条）。
-- **找不到对应 FC**：停止生成，提示用户先跑 `/gen-req-test-cases` 补全功能用例。
+- **找不到对应 FC**：停止生成，提示用户先跑 `gen-req-test-cases` skill 补全功能用例。
 
-### 17.3 索引文件（必须同步维护）
+### 15.3 索引文件（必须同步维护）
 
 项目根目录单一全局 `.case-index.json`：
 
@@ -627,7 +631,7 @@ Explore 端：`explorer.py init/open` 加 `--device "iPhone 13"`。
 - 生成 UC 时：写 UC 节点的 `function_case` + 把自己的 ID 追加到所属 FC 的 `ui_cases` 数组。
 - 索引若与代码不一致，以 Python 代码为权威，索引可重建。
 
-### 17.4 生成阶段（UI 用例视角）
+### 15.4 生成阶段（UI 用例视角）
 
 1. **校验 FC 存在**：用户提供或自动从功能用例脑图匹配 FC ID；找不到 → 停止生成。
 2. **算 UC ID** → 写入 Python 文件 docstring `CaseID/FunctionCaseID/Refs:` 三行。
@@ -635,13 +639,13 @@ Explore 端：`explorer.py init/open` 加 `--device "iPhone 13"`。
 4. **更新索引**：写 UC 节点 + 追加到 FC 的 `ui_cases`。
 5. **回写功能用例脑图**：在对应 FC 节点的 `关联UI用例` 字段追加 `UC-XXXXXX（test_xxx）` + 把 `UI自动化` 改为"已生成"。
 
-### 17.5 修改阶段
+### 15.5 修改阶段
 
 - **测试函数重命名**：保留原 UC ID，仅更新索引的 `file` 字段。
 - **改归属 FC**：从旧 FC 的 `ui_cases` 移除，追加到新 FC 的 `ui_cases`；更新 docstring 的 `FunctionCaseID` + Allure tag；同步修改脑图。
 - 修改完成后必须重新校验：脑图的 `关联UI用例` 与索引的 `ui_cases` 与代码中所有 `UC-` Allure tag 三方一致。
 
-### 17.6 删除阶段
+### 15.6 删除阶段
 
 删 UC 时：
 1. 读 `.case-index.json` 拿到 `function_case`（所属 FC）。
@@ -650,7 +654,7 @@ Explore 端：`explorer.py init/open` 加 `--device "iPhone 13"`。
 4. 同步修改功能用例脑图，从对应 FC 的 `关联UI用例` 字段移除该 UC ID；若该 FC 已无任何 UC，把 `UI自动化` 改回"待生成"。
 5. 删除索引中的 UC 节点。
 
-### 17.7 执行阶段
+### 15.7 执行阶段
 
 - 所有 pytest UI 用例必须打 `@allure.tag("FC-...", "UC-...")` 双标签。
 - Allure 报告须能按 FC 维度聚合 UI 覆盖率：每个 FC 是否至少被 1 条 UC 覆盖、各 UC 的执行结果。
@@ -658,7 +662,7 @@ Explore 端：`explorer.py init/open` 加 `--device "iPhone 13"`。
 
 ---
 
-## §18. 多 Agent 拆分策略（强制前置）
+## §16. 多 Agent 拆分策略（【硬门禁｜必须做】）
 
 > **目的**：UI 用例上下文极重（页面结构、定位器、交互序列、断言），单一 agent 承载多个一级模块用例时极易污染。**主 agent 必须先做拆分评估，按一级模块切分子 agent。**
 
@@ -685,7 +689,7 @@ Explore 端：`explorer.py init/open` 加 `--device "iPhone 13"`。
    - 一级模块 <模块A>（列表筛选）：6 条 → 子 agent #1
    - 一级模块 <模块B>（审批）：12 条 → 拆 2 个子 agent（#2 通过流程、#3 驳回流程）
    - 一级模块 <模块C>（订单）：5 条 → 子 agent #4
-   主 agent 收尾：合并 .case-index.json + 跨模块 UC ID 唯一性校验 + 回写脑图 + Allure 报告生成
+   主 agent 收尾：合并 .case-index.json + 跨模块 UC ID 唯一性校验 + 回写脑图 + 按 api-report skill 生成/打开 Allure 报告
    ```
 
 3. 用户确认后 spawn 子 agent
@@ -710,7 +714,7 @@ Explore 端：`explorer.py init/open` 加 `--device "iPhone 13"`。
   "fc_links": {
     "FC-A1B2C3": ["UC-789ABC"]
   },
-  "skills_used": ["/ui-boundary-validation", "/ui-concurrency-test"]
+  "skills_used": ["ui-boundary-validation", "ui-concurrency-test"]
 }
 ```
 
@@ -720,7 +724,7 @@ Explore 端：`explorer.py init/open` 加 `--device "iPhone 13"`。
 2. **跨模块 UC ID 唯一性校验**：sha1 冲突时追加 `-2`/`-3`
 3. **回写功能用例脑图**：把所有新 UC ID 追加到对应 FC 的 `关联UI用例` 字段，并把 `UI自动化` 字段改为"已生成"
 4. **公共模块校验**：`ui_cases/<一级模块>/conftest.py` 由主 agent 维护，子 agent 仅引用不修改
-5. **运行验证 + Allure 汇总**：主 agent 串跑全部 UI 用例并生成 Allure 报告
+5. **运行验证 + Allure 汇总**：主 agent 串跑全部 UI 用例；如需 HTML 报告，读取 `api-report` skill 并按其统一命令生成/打开
 
 ### 上下文隔离规范
 
@@ -731,7 +735,7 @@ Explore 端：`explorer.py init/open` 加 `--device "iPhone 13"`。
 
 ---
 
-## §19. 专项标签预查（强制前置）
+## §17. 专项标签预查（【硬门禁｜必须做】）
 
 > **目的**：分析阶段应已在 analysis.md 的"专项测试覆盖识别 → UI 侧"表中为每个页面/组件打上专项标签。本节负责在生成阶段验证表存在且完整。
 
@@ -760,14 +764,14 @@ UI 专项标签预查未通过（生成已暂停）
 - 工资单审批页
 
 请先回到 /tpsx:explore 或 /tpsx:propose 阶段补全识别表后再回来生成 UI 用例。
-（识别表用于驱动 /ui-boundary-validation、/ui-concurrency-test、/ui-exception-handling、/ui-permission-validation、/ui-compatibility-test 自动路由）
+（识别表用于驱动 `ui-boundary-validation` skill、`ui-concurrency-test` skill、`ui-exception-handling` skill、`ui-permission-validation` skill、`ui-compatibility-test` skill 自动路由）
 ```
 
 > 旧 change 无此表时，用户可手动确认"跳过本检查"，但需在生成报告中明确标注。
 
 ---
 
-## §20. 按需调用辅助 Skill（强制路由）
+## §18. 按需调用辅助 Skill（【硬门禁｜必须做】）
 
 > **强制要求**：在生成 UI 测试用例**之前**，必须按下表识别并**完整阅读**对应辅助 Skill 的全文，再基于该 Skill 的"适用场景 / 测试方法 / 验证点 / 注意事项"四段式策略生成具体用例。**未读策略 Skill 直接生成用例 = 生成不合格。**
 
@@ -775,27 +779,28 @@ UI 专项标签预查未通过（生成已暂停）
 
 | 场景特征（触发条件） | 必读的辅助 Skill | 触发判定示例 |
 |--------------------|----------------|-------------|
-| 任何 UI 测试任务（基础验证总册） | `/ui-validation-strategy` 全文 | 必读，覆盖元素/文本/输入/交互/路由/网络等 10 大类 |
-| 页面含**表单输入字段**（数值/长度/时间/枚举/必填/默认值/格式） | `/ui-boundary-validation` 全文 | 输入框边界、字符计数、必填校验、emoji/零宽、闰年 |
-| 页面含**提交/审批/下单类按钮**或**异步加载** | `/ui-concurrency-test` 全文 | 防双击防重、按钮 loading 锁定、Promise 竞态、防抖节流 |
-| 页面**调用后端接口**且需验证错误分支 / 网络异常 | `/ui-exception-handling` 全文 | 4xx/5xx、断网、慢网络、JS 报错、空状态、降级 |
-| 页面**多角色 / 多租户 / 权限受控** | `/ui-permission-validation` 全文 | RBAC、URL 直跳防护、跨租户隔离 |
-| 页面要求**响应式 / 多视口 / 跨浏览器** | `/ui-compatibility-test` 全文 | 移动端、平板、桌面、Chromium/Firefox/Webkit、DPR、字体 |
-| 页面**调用后端接口**且需联动接口用例 | `/api-test-case-generator` | 提交、保存、查询等触发 API 的操作 |
-| 操作**触发后端状态变更**需前端配合防重复 | `/api-idempotency` 状态幂等 | 防止双击重复提交、并发审批 |
-| 后端接口**契约变更**导致前端需兼容老/新响应 | `/api-compatibility` | 字段类型变更、枚举新增 |
-| 需要**通用元素验证 / 文本断言 / URL 路由 / 可访问性 / 性能** | `/ui-validation-strategy` 对应章节（一/二/五/九/十） | 见 ui-validation-strategy 各节 |
+| 任何 UI 测试任务（基础验证总册） | `ui-validation-strategy` skill 通用约定 + 核心章节（一/二/四/五/六/八/九/十） | 必读通用 DOM/文本/交互/路由/网络成功路径/控制台/a11y/性能；输入、异常、兼容进入专项 skill |
+| 页面含**表单输入字段**（数值/长度/时间/枚举/必填/默认值/格式） | `ui-boundary-validation` skill 全文 | 输入框边界、字符计数、必填校验、emoji/零宽、闰年 |
+| 页面含**提交/审批/下单类按钮**或**异步加载** | `ui-concurrency-test` skill 全文 | 防双击防重、按钮 loading 锁定、Promise 竞态、防抖节流 |
+| 页面**调用后端接口**且需验证错误分支 / 网络异常 | `ui-exception-handling` skill 全文 | 4xx/5xx、断网、慢网络、JS 报错、空状态、降级 |
+| 页面**多角色 / 多租户 / 权限受控** | `ui-permission-validation` skill 全文 | RBAC、URL 直跳防护、跨租户隔离 |
+| 页面要求**响应式 / 多视口 / 跨浏览器** | `ui-compatibility-test` skill 全文 | 移动端、平板、桌面、Chromium/Firefox/Webkit、DPR、字体 |
+| 页面**调用后端接口**且需联动接口用例 | `api-test-case-generator` skill | 提交、保存、查询等触发 API 的操作 |
+| 操作**触发后端状态变更**需前端配合防重复 | `api-idempotency` skill 状态幂等 | 防止双击重复提交、并发审批 |
+| 后端接口**契约变更**导致前端需兼容老/新响应 | `api-compatibility` skill | 字段类型变更、枚举新增 |
+| 需要**通用元素验证 / 文本断言 / URL 路由 / 可访问性 / 性能** | `ui-validation-strategy` skill 对应章节（一/二/五/九/十） | 见 ui-validation-strategy 各节 |
 
 ### 调用规则
 
 1. **多 Skill 叠加**：UI 任务通常同时命中多个触发条件，必须**全部阅读**，不要因"已读过"跳过
 2. **不确定时必读**：默认读取而非默认跳过
-3. **生成时引用回 Skill**：每条用例的注释或 `@allure.story` 标注对应的 Skill 章节（如 `# 验证点参考: ui-validation-strategy 第三节-表单长度上限`），便于追溯
-4. **Skill 与 PRD 冲突**：以 PRD/用户确认为准；PRD 不明确时进入【前置信息核查】流程
+3. **通用总册不替代专项**：`ui-validation-strategy` 中的输入边界、异常处理、响应式兼容只保留路由指针；命中后必须读取对应专项 skill
+4. **生成时引用回 Skill**：每条用例的注释或 `@allure.story` 标注对应的 Skill 章节（如 `# 验证点参考: ui-boundary-validation-文本长度上限`），便于追溯
+5. **Skill 与 PRD 冲突**：以 PRD/用户确认为准；PRD 不明确时进入【前置信息核查】流程
 
 ---
 
-## §21. 用户语意 → Playwright 代码对照表
+## §19. 用户语意 → Playwright 代码对照表
 
 | 用户描述 | 生成代码 |
 | --- | --- |
@@ -818,7 +823,7 @@ UI 专项标签预查未通过（生成已暂停）
 
 ---
 
-## §22. 质量要求
+## §20. 质量要求
 
 - **不伪造脚本路径** —— 没生成的不要写进映射表；用 "待调试 + 阻塞原因"。
 - **不改原功能用例语义** —— 回写脑图只追加/替换 `UI自动化` 那一行。
@@ -833,7 +838,7 @@ UI 专项标签预查未通过（生成已暂停）
 
 ---
 
-## §23. 常见错误与对策
+## §21. 常见错误与对策
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
@@ -854,7 +859,7 @@ UI 专项标签预查未通过（生成已暂停）
 
 ---
 
-## §24. 与用户协作的默认姿态
+## §22. 与用户协作的默认姿态
 
 - **Preflight 不齐就停下** —— PC/H5 URL 或必要测试数据缺失，立刻列出待补信息，不要假设默认值。
 - **Explore 前先复述意图** —— 列出 "我打算先跑 N 条 P0 用例，主要 URL 是 X，鉴权状态由项目私有 fixture 提供" 让用户确认。
@@ -867,13 +872,13 @@ UI 专项标签预查未通过（生成已暂停）
 
 ---
 
-## §25. 自检清单
+## §23. 自检清单
 
 **生成前必查**：
 - [ ] 是否完成"前置信息核查清单"？任一项缺失是否已输出"待确认问题清单"并得到用户答复？
 - [ ] 是否完成"知识图谱预查"？命中的 lessons/risks 是否已强制覆盖到本次 UI 用例？
 - [ ] 是否完成"专项标签预查"？analysis.md 中"专项测试覆盖识别 → UI 侧"表是否完整？
-- [ ] 是否按"触发条件 → Skill 路由表"识别并**完整阅读**了所有命中的辅助 Skill（特别是 `/ui-validation-strategy`）？
+- [ ] 是否按"触发条件 → Skill 路由表"识别并**完整阅读**了所有命中的辅助 Skill（特别是 `ui-validation-strategy` skill）？
 - [ ] 是否用 Playwright MCP 或 explorer.py 实际探索过页面，确认了关键元素的可定位特征？
 - [ ] **每个待生成 UI 用例都能找到对应的 FC ID**？找不到时是否已停止生成？
 - [ ] 是否按拆分触发条件评估并执行了多 agent 拆分？
@@ -903,10 +908,10 @@ UI 专项标签预查未通过（生成已暂停）
 
 ---
 
-## §26. 约束
+## §24. 约束
 
 - **信息不全不得生成**：前置信息核查清单任一项缺失，必须先向用户确认，禁止凭"截图推断"或"行业惯例"自动补全。
-- **必须先读策略 Skill 再写用例**：触发条件命中的辅助 Skill 必须完整阅读后再生成具体用例，特别是 `/ui-validation-strategy`。
+- **必须先读策略 Skill 再写用例**：触发条件命中的辅助 Skill 必须完整阅读后再生成具体用例，特别是 `ui-validation-strategy` skill。
 - **必须挂载功能用例**：每条 UC 必须有 `FunctionCaseID` 指向已存在的 FC；找不到 FC 时停止生成，禁止生成"无主"UI 用例。
 - **FC ↔ UC 双标签强制**：`@allure.tag("FC-...", "UC-...")` 与 docstring 的 `CaseID/FunctionCaseID` 缺一不可。
 - **双向索引必须同步**：Python 代码 / `.case-index.json` / 功能用例脑图三方关联信息必须一致。

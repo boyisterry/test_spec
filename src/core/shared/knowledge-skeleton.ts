@@ -37,7 +37,7 @@ const INDEX_FILENAME = 'KNOWLEDGE.md';
 
 const INDEX_TEMPLATE = `# Knowledge Graph 索引
 
-> 由 \`/knowledge-archive\` skill 沉淀的业务知识图谱入口。每条一行：\`[<title>](<path>) — <hook>\`。
+> 由 \`knowledge-archive\` skill 沉淀的业务知识图谱入口。每条一行：\`[<title>](<path>) — <hook>\`。
 > 本目录位于项目根目录下（与 \`function_case/\`、\`api_case/\` 同级），是**全员共享**的业务知识资产，应随项目代码一起纳入版本控制；
 > 切勿与 \`.claude/memory/\` 混淆：knowledge = 业务记忆（被测系统的规则/契约/教训，团队共享），memory = AI 工作方式记忆（工具私有）。
 
@@ -88,12 +88,12 @@ const INDEX_TEMPLATE = `# Knowledge Graph 索引
 - 总图：[\`_graph/graph.mmd\`](_graph/graph.mmd)
 - 子图（按域）：\`_graph/domain-<id>.mmd\`
 
-> 本索引在每次 \`/knowledge-archive\` 归档时由 skill 自动维护。手动追加的条目请遵循"每条一行"格式。
+> 本索引在每次 \`knowledge-archive\` skill 归档时由 skill 自动维护。手动追加的条目请遵循"每条一行"格式。
 `;
 
 const README_TEMPLATE = `# Knowledge Graph
 
-业务知识图谱沉淀目录，由 \`/knowledge-archive\` skill 维护。
+业务知识图谱沉淀目录，由 \`knowledge-archive\` skill 维护。
 
 ## 目录定位
 
@@ -119,22 +119,22 @@ const README_TEMPLATE = `# Knowledge Graph
 
 ## 节点 frontmatter 标准
 
-详见 \`/knowledge-archive\` skill。每个节点必带 \`id\`、\`type\`、\`source\`（≥1 条）、\`relations\`、\`version\`、\`history\`、\`status\`。
+详见 \`knowledge-archive\` skill。每个节点必带 \`id\`、\`type\`、\`source\`（≥1 条）、\`relations\`、\`version\`、\`history\`、\`status\`。
 
 ## 何时使用
 
-- 测试归档时：\`/knowledge-archive\` 或 \`/archive-knowledge --change=<id>\` 触发沉淀
+- 测试归档时：\`knowledge-archive\` skill 或 \`/tpsx:archive-knowledge --change=<id>\` 触发沉淀
 - 用例生成时：\`gen-req-test-cases\` / \`api-test-case-generator\` / \`ui-playwright-test\` 在前置核查阶段反向读取
 
 ## 红线
 
-- 🚫 静默写入：所有候选必须经用户 ✅ 才入库
-- 🚫 自动覆盖冲突：\`⚠️ CONFLICT\` 必须当场用户裁决
-- 🚫 凭据写入：凭据/token 一律脱敏为 \`***\`
+- 【硬门禁｜禁止做】禁止静默写入：所有候选必须经用户确认才入库
+- 【硬门禁｜禁止做】禁止自动覆盖冲突：\`CONFLICT\` 必须当场用户裁决
+- 【硬门禁｜禁止做】禁止凭据写入：凭据/token 一律脱敏为 \`***\`
 `;
 
 const GRAPH_PLACEHOLDER = `%%{init: {'theme':'default', 'flowchart':{'curve':'basis'}}}%%
-%% 此文件由 /knowledge-archive skill 在每次归档时整体重生成。
+%% 此文件由 \`knowledge-archive\` skill 在每次归档时整体重生成。
 %% 首次归档前为占位骨架。节点命名/着色规范见 knowledge-archive SKILL.md。
 graph LR
   classDef domain        fill:#FFE5B4,stroke:#FF8C00,stroke-width:2px,color:#333

@@ -52,10 +52,10 @@ const PROPOSE_INSTRUCTIONS = `创建新的 TestSpec 测试变更，并一次性�
 3.5 **专项测试识别（强制）**
 
    在生成 \`analysis.md\` 时必须完成"专项测试覆盖识别"双表：
-   - **接口侧**：为每个本次涉及的接口打勾（边界值/格式/空值/枚举/安全/组合/分页/兼容性/幂等），来源 \`/api-test-case-generator\` 路由表。
-   - **UI 侧**：为每个本次涉及的页面/组件打勾（边界/并发/异常/权限/兼容/通用），来源 \`/ui-playwright-test\` 路由表。
+   - **接口侧**：为每个本次涉及的接口打勾（边界值/格式/空值/枚举/安全/组合/分页/兼容性/幂等），来源 \`api-test-case-generator\` skill 路由表。
+   - **UI 侧**：为每个本次涉及的页面/组件打勾（边界/并发/异常/权限/兼容/通用），来源 \`ui-playwright-test\` skill 路由表。
 
-   未完成此双表 → 后续 \`/gen-req-test-cases\` / \`/api-test-case-generator\` / \`/ui-playwright-test\` 在生成阶段会触发"专项标签预查"硬门禁，停止生成。
+   未完成此双表 → 后续 \`gen-req-test-cases\` skill / \`api-test-case-generator\` skill / \`ui-playwright-test\` skill 在生成阶段会触发"专项标签预查"硬门禁，停止生成。
 
 4. **按顺序生成产物**
 

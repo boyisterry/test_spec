@@ -1,6 +1,6 @@
 {
   "name": "testspec",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "TestSpec CLI for test analysis, cases, and execution workflows",
   "keywords": [
     "testspec",

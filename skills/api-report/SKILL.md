@@ -1,12 +1,12 @@
 ---
 name: api-report
-description: Allure 测试报告环境校验与生成。当用户需要校验 Java/allure 依赖、生成或查看接口测试报告时触发。覆盖 allure generate/open 全流程。
+description: pytest + Allure 测试报告环境校验与生成。当用户需要校验 Java/allure 依赖、生成或查看接口/UI pytest Allure 报告时触发。统一维护 allure generate/open 命令、默认端口和平台差异。
 license: MIT
 compatibility: Requires testspec CLI.
 metadata:
   author: testspec
   version: "1.0"
-  generatedBy: "0.1.11"
+  generatedBy: "0.1.16"
 ---
 
 # Allure 测试报告 Skill
@@ -22,8 +22,8 @@ metadata:
 | 依赖项 | 校验方式 | 不满足时处理 |
 |--------|----------|-------------|
 | Java 运行时 | `java -version` 或检查 `JAVA_HOME` | 提示安装 JDK 并设置 `JAVA_HOME` |
-| allure CLI | `allure --version` 或 `allure.cmd --version` | 执行 `npm install -g allure-commandline` 安装 |
-| PowerShell 执行策略 | `allure.cmd` 替代 `allure` 避免脚本执行限制 | 使用 `.cmd` 后缀绕过 |
+| allure CLI | macOS/Linux: `allure --version`；Windows PowerShell: `allure.cmd --version` | 执行 `npm install -g allure-commandline` 安装 |
+| 命令选择 | macOS/Linux 使用 `allure`；Windows PowerShell 使用 `allure.cmd` | 其他 skill 不得自行维护 Allure 命令 |
 | pytest + allure-pytest | `pip show allure-pytest` | 执行 `pip install allure-pytest` |
 
 ### 校验脚本
@@ -49,26 +49,34 @@ def check_allure():
 
 ## 二、生成报告
 
+> `api-report` 是 Allure HTML 报告命令的唯一事实源。其他 skill 只负责产生 `allure-results/`，需要生成或打开 HTML 报告时必须读取本 skill。
+
+### 统一约定
+
+- 结果目录：`./allure-results`
+- HTML 输出目录：`./allure-report`
+- 生成报告必须带 `--clean`
+- 默认预览端口：`8080`
+- macOS/Linux 使用 `allure`；Windows PowerShell 使用 `allure.cmd`
+
 ### 2.1 执行测试并收集结果
 
 ```bash
-# PowerShell
-$env:JAVA_HOME="C:\Program Files\Java\jdk1.8.0_201"
 python -m pytest tests/ -v --alluredir=./allure-results
 ```
 
-### 2.2 生成 Allure HTML 报告
+### 2.2 macOS / Linux
 
 ```bash
-# PowerShell（使用 .cmd 绕过执行策略限制）
-$env:JAVA_HOME="C:\Program Files\Java\jdk1.8.0_201"
-allure.cmd generate ./allure-results -o ./allure-report
+allure generate ./allure-results -o ./allure-report --clean
+allure open ./allure-report -p 8080
 ```
 
-### 2.3 启动本地预览服务器
+### 2.3 Windows PowerShell
 
 ```bash
-# PowerShell
+$env:JAVA_HOME="C:\Program Files\Java\jdk1.8.0_201"
+allure.cmd generate ./allure-results -o ./allure-report --clean
 allure.cmd open ./allure-report -p 8080
 ```
 
@@ -92,6 +100,6 @@ allure.cmd open ./allure-report -p 8080
 ```
 1. 环境校验：检查 Java、allure CLI、allure-pytest 是否可用
 2. 执行测试：pytest --alluredir=./allure-results
-3. 生成报告：allure.cmd generate ./allure-results -o ./allure-report
-4. 预览报告：allure.cmd open ./allure-report -p 8080
+3. 生成报告：macOS/Linux 用 `allure generate ./allure-results -o ./allure-report --clean`；Windows 用 `allure.cmd generate ./allure-results -o ./allure-report --clean`
+4. 预览报告：macOS/Linux 用 `allure open ./allure-report -p 8080`；Windows 用 `allure.cmd open ./allure-report -p 8080`
 ```
