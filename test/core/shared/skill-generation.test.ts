@@ -22,11 +22,11 @@ describe('skill-generation', () => {
     });
 
     it('should fall back for legacy ui-playwright-test packages without frontmatter', () => {
-      const template = parsePackagedSkillTemplate('ui-playwright-test', '# UI 自动化用例生成 Skill\n\nLegacy body');
+      const template = parsePackagedSkillTemplate('ui-playwright-test', '# UI 执行用例生成 Skill\n\nLegacy body');
 
       expect(template.name).toBe('ui-playwright-test');
-      expect(template.description).toContain('pytest-playwright');
-      expect(template.instructions).toBe('# UI 自动化用例生成 Skill\n\nLegacy body');
+      expect(template.description).toContain('不沉淀执行脚本');
+      expect(template.instructions).toBe('# UI 执行用例生成 Skill\n\nLegacy body');
       expect(template.metadata?.author).toBe('testspec');
     });
 

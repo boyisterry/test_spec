@@ -29,47 +29,47 @@ import {
 } from '../../../src/core/templates/skill-templates.js';
 import { generateSkillContent } from '../../../src/core/shared/skill-generation.js';
 
-// Hashes updated 2026-06-10 after switching final case outputs to the
-// module-folder/submodule-md layout and removing the old requirement layer
-// from workflow, command, and generated skill templates.
+// Hashes updated 2026-06-22 after switching UI/API execution cases to the
+// data-preparation / operation-steps / verification-points structure and
+// removing persistent UI/API execution script generation from the templates.
 const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
-  getExploreSkillTemplate: '35795cc049fbe4854135b3661e48859d53f1fd0c8b585614c0c73fbe2185c8b0',
+  getExploreSkillTemplate: 'dff82bb06c6ba9b3bf3843287955e753f5ab8b9db1b0a111b7fd335e5a23e2cc',
   getNewChangeSkillTemplate: 'bcab20cb53ec20742c15f5eb39e31ac0cabf0aa4904f3b4d8c1a08e26b07c0aa',
   getContinueChangeSkillTemplate: 'b05d83e2d221558dcfda894e5e032f28ca31e8ea88eb578ab49a6aa908350ff3',
-  getApplyChangeSkillTemplate: '98fe5df7b744dc9f9bb982f47d42e9f2b2c13841a166ccbccef6ef4b446d6d1f',
+  getApplyChangeSkillTemplate: '63997ef0a2fa99cbdc33acfe9d8e4393b4dc142615cc8ab8bc9d93326689514d',
   getFfChangeSkillTemplate: 'b6f272a77d85f13d49916828e68177960585128e80f97c474b25c137d89bcb75',
-  getSyncSpecsSkillTemplate: 'b9317d525f1f191a0a412ddebd51bbca880ad12d4b106a58ec3fd58996ab5673',
-  getOnboardSkillTemplate: '6f5caf605ee7fd3f218c817180ae4366f632df582345ee660b7f9909007d4ab0',
-  getTpsxExploreCommandTemplate: '3bf6193761a0d8c954d17a0afeca8d47e2abdec032abae9a2645109bbda58d8f',
+  getSyncSpecsSkillTemplate: '796438c43aff611b69468fbbb68fd31ea3fb921d31e5088f9e80f2365ea27825',
+  getOnboardSkillTemplate: '846b1f8630e243ed9c17b228ac1fed984416a94bf4ef2c03f1c0c79fdc9f1829',
+  getTpsxExploreCommandTemplate: 'c6ea5a69d8e9125e076b9666ffeab1e4250c54792865caf370bf5f3842701b92',
   getTpsxNewCommandTemplate: '49d59e45a1f291f8612a8ea3f604eef302a31477660703671d46a16ef3d227f4',
   getTpsxContinueCommandTemplate: '7aed99580305a6599bc45266ed161e1512b8f093156ab14b8e56433790b8e787',
-  getTpsxApplyCommandTemplate: 'b4ccd340ed76f58624bc8bee2065389a754703e50a39fd314a2720e945242224',
+  getTpsxApplyCommandTemplate: 'a3f7569da82ee42a23d75a2c360a935809214d0e3ca7715803c993d807d4a647',
   getTpsxFfCommandTemplate: 'abf52a7037e64cf02d9f34fdb8397d9e3a8bc27f3c3d9bd83b6c58ea869557f1',
-  getArchiveChangeSkillTemplate: 'b1ac6f9bc40f849ff94b29d3236b161170b5344f7eec2c1026c3266077506813',
+  getArchiveChangeSkillTemplate: 'd333ef044c0e768188018c16d9f1b431b6e02a16a1135dac503da442c0805d4f',
   getBulkArchiveChangeSkillTemplate: '315bfc88ced2d53c0474a2c5756653e8437cd742dcaf35082db3b4098242de9a',
-  getTpsxSyncCommandTemplate: '87dcc3db0c2e0205469ab8c9c73e7d0c64edd15c0df69b9a93a6869cb74fd51e',
-  getVerifyChangeSkillTemplate: 'eeb8244c3a779e5acbd41c035ed235f67e9f8cfed1769005cbec840d010f173c',
-  getTpsxArchiveCommandTemplate: '090ac17cd8d9b5286fe0f2c8ffd7f75ca56aca1b667080a5e3f83d41f5502d7f',
-  getTpsxOnboardCommandTemplate: 'd8a07e0021d48af8b5eb71cd582389ff94f798762caccdadca2b717f26a2f87c',
+  getTpsxSyncCommandTemplate: 'e05fc66ac4cd31846bbd577b5763a7a046654d86b4eb1139d1c9c0536a236c5c',
+  getVerifyChangeSkillTemplate: '3e4c421e3ce2d76dd8860f1ba464927408f13dff51ab63d6db218e578fe4b3d5',
+  getTpsxArchiveCommandTemplate: '0439e96c63cf8fc25f9aca5ddd858c0897208a0377bba2ec726c8a3c61ccb9d7',
+  getTpsxOnboardCommandTemplate: '182a5739924dfdf04814fc39a6e07a7b1438d9c13c3e67a1d15ddfb2812f6170',
   getTpsxBulkArchiveCommandTemplate: '45a9afcc81b6547653f7cb48d60e25cdc8bb51408ca451a21fd957b22f52b60f',
-  getTpsxVerifyCommandTemplate: '5e53faf8acaff592f21d3e3c3f57aeafaaac40d34d3c92fcf30143448d546aad',
-  getTpsxProposeSkillTemplate: '10e4c3aef56b50e823027d186fb8a307ae005a3262a190a73c183d0bf42ade48',
-  getTpsxProposeCommandTemplate: 'ff6e8852bd6e6bcd1b73031c77ca0073df81eb45bab8b6b3ab4e3b8becbb58d7',
+  getTpsxVerifyCommandTemplate: '184ef3726453adc3e679cfe1771528135aa8fe8d9568b15ffdf4af58e068ab82',
+  getTpsxProposeSkillTemplate: '27de7e1a117beafa20d2867ffe1a4299b83d93d427faea59dfbc4febf8490634',
+  getTpsxProposeCommandTemplate: 'e769a858bc5a2e9b236c45abfadd4e38a276c74e87ae764a2ba7f0fb655d3603',
   getFeedbackSkillTemplate: '2adaac08917dc1e806d0b4fac3c1d7645cde7a8a1abc62fdac19d63f44036d56',
 };
 
 const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
-  'testspec-explore': 'b9853901f7eaeaa9d0dca2f902e4c0caf5c439d09af3a0138b94339919d0e659',
+  'testspec-explore': '913aba04b3612a4553a303c51c08d313522e601ef95333fd4654b8791c487b12',
   'testspec-new-change': 'ceeb2565d8b63452f9654c2ed67979b21629c1630484ebc7b0beaaa0a4bbd3f9',
   'testspec-continue-change': '6d4eae00377875a7262682320f9bc04cd2c7e06797b0ce5060efadf91c9b90cc',
-  'testspec-apply-change': 'e0c2e29fa6a58f1c4b6036b4b1c87ae94341f7ac4a0f852b2bccaf6420fd4337',
+  'testspec-apply-change': '5a898e8b0db0b5a9b7bcee79081af846b54e942b08ee6fb1a8ba5d146ffb380f',
   'testspec-ff-change': '7b8377ab6f70b071c138f4995f8460c50c33149ab7bc1ad66ee09f1634218d52',
-  'testspec-sync-specs': 'f3d8c9dedf37d21938b3b6842fb0983263aaf6f68e8f5350bcc1ed76b07d9de3',
-  'testspec-archive-change': '15106508a004c4d109c3cfb956a2876b84896fd882181b429f2ece61dc50b3e0',
+  'testspec-sync-specs': '411be2065fae0a3227799ab7adeadf049a6568fd2e3a4e2b82159ccef4396b5e',
+  'testspec-archive-change': '2520e3c73e1ad93d40c89895562170a48a6f79929c2d833d17d530c2f3df702a',
   'testspec-bulk-archive-change': 'a8dfc4aa16d9706a9b6d8d2b37d2b6d01babf72289351d211d1c5a9a4dc05381',
-  'testspec-verify-change': 'febcb51e32f609004d5c9872a523e3bb23ed69b10ed906dcdde6c5842fcab78a',
-  'testspec-onboard': '142b42f5b235f582fc5d584ceb935424280610e01c9c5a419a18e8e8a763be69',
-  'testspec-propose': '53c72f5e165d92c5931d4f31f76d8d02882a171023fe9b5b3c13055a6f10909b',
+  'testspec-verify-change': 'e30b8c7ac3d2511c5ca8b91e171e97444b6dfe6b8ce6f8a040a9ee07cf109a20',
+  'testspec-onboard': '02dae83dc6a97ab8992684173ac624a884d5a862c0715cefd6b54d7dfe4f7cb4',
+  'testspec-propose': 'a33dc0c84b12fcc6397c78770ae958cf8d6af744d6325d30716f7c215166dee0',
 };
 
 function stableStringify(value: unknown): string {

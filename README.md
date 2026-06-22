@@ -1,9 +1,9 @@
 # TestSpec CLI
 
-TestSpec 是面向测试分析、用例规范和自动化落地的 CLI 工具。命令名为 `testspec`，初始化后在 AI 编码助手中提供完整的测试工作流技能，默认规范流程为：
+TestSpec 是面向测试分析、用例规范和执行用例落地的 CLI 工具。命令名为 `testspec`，初始化后在 AI 编码助手中提供完整的测试工作流技能，默认规范流程为：
 
 ```
-测试分析 / 测试计划 → 功能用例 → UI 自动化用例 → 接口自动化用例 → 执行分析
+测试分析 / 测试计划 → 功能用例 → UI 执行用例 → 接口执行用例 → 执行分析
 ```
 
 ---
@@ -81,12 +81,11 @@ testspec init --tools all
 │           └── specs/           # 变更内的用例规范
 ├── knowledge/               # 业务知识图谱骨架（domains/entities/rules/processes...）
 ├── function_case/           # 功能测试用例 Markdown 脑图：<一级模块>/<二级子模块>.md
-├── api_case/                # 接口用例规范与自动化设计：<一级模块>/<二级子模块>.md
-├── ui_case/                 # UI 用例关联文档（生成 UI 用例时创建）
-└── ui_cases/                # UI 自动化代码（生成 UI 用例时创建）：<一级模块>/pages|cases
+├── api_case/                # 接口执行用例规范：<一级模块>/<二级子模块>.md
+└── ui_case/                 # UI 执行用例关联文档：<一级模块>/<二级子模块>.md
 ```
 
-> `knowledge/`、`function_case/`、`api_case/` 在 `init` 时创建；`ui_case/`、`ui_cases/` 在首次生成 UI 用例时按需创建。
+> `knowledge/`、`function_case/`、`api_case/` 在 `init` 时创建；`ui_case/` 在首次生成 UI 用例时按需创建。
 
 ### 初始化后生成的技能（以 Claude 为例）
 
@@ -102,7 +101,7 @@ testspec init --tools all
 ├── api-idempotency/             # 幂等性测试策略
 ├── api-report/                  # Allure 报告环境校验与生成
 │
-├── ui-playwright-test/          # Playwright UI 自动化用例生成（主入口）
+├── ui-playwright-test/          # Playwright UI 执行用例生成（主入口）
 ├── ui-validation-strategy/      # UI 专项测试策略调度
 ├── ui-boundary-validation/      # 边界值
 ├── ui-compatibility-test/       # 兼容性/响应式
@@ -122,9 +121,9 @@ testspec init --tools all
 
 初始化完成后，**重启 IDE 或 Agent Session**，让技能被重新加载。
 
-### UI 自动化鉴权说明
+### UI 执行鉴权说明
 
-`ui-playwright-test` 不内置任何平台凭据、鉴权脚本或凭据配置。需要鉴权状态的项目应在项目私有 fixture、CI secret、浏览器 storage state 或本地环境变量中自行处理。示例凭据只能使用 `xxx/xxx`，不要提交 cookie、token、真实凭据或生成的会话文件。
+`ui-playwright-test` 不内置任何平台凭据、鉴权脚本或凭据配置。需要鉴权状态的项目应由用户或项目私有方式临时提供给 Playwright 工具。示例凭据只能使用 `xxx/xxx`，不要提交 cookie、token、真实凭据或生成的会话文件。
 
 ---
 
@@ -139,12 +138,12 @@ testspec init --tools all
       │
 /tpsx:propose   ← 一次性生成测试分析、测试计划，并产出三类用例：
       │              · 功能用例      → 调用 gen-req-test-cases
-      │              · UI 自动化用例  → 调用 ui-playwright-test（+ ui-* 专项策略）
+      │              · UI 执行用例   → 调用 ui-playwright-test（+ ui-* 专项策略）
       │              · 接口测试用例   → 调用 api-test-case-generator
       │                                 （按需调用 api-basic-validation /
       │                                  api-compatibility / api-idempotency）
       │
-/tpsx:apply     ← 执行接口/UI 自动化，分析结果，调试复测
+/tpsx:apply     ← 执行接口/UI 用例，分析结果，调试复测
       │
 /tpsx:sync      ← 将用例增量同步到 testspec/specs 主规范
       │
@@ -159,7 +158,7 @@ testspec init --tools all
 
 | 技能 | 触发时机 |
 |------|---------|
-| `api-test-case-generator` | 需要生成接口测试用例或自动化代码时（主入口） |
+| `api-test-case-generator` | 需要生成接口执行用例时（主入口） |
 | `api-basic-validation` | 为新接口或现有接口生成基础验证用例（边界值/格式/空值/枚举/分页/安全）|
 | `api-compatibility` | 接口发生变更后，验证新老业务兼容性（入参/出参/类型/枚举/字段增删）|
 | `api-idempotency` | POST/PUT/PATCH/DELETE 接口需验证重复提交防护或状态并发安全 |
@@ -170,7 +169,7 @@ testspec init --tools all
 
 - 变更追踪规范：`testspec/changes/<变更名>/specs/api_case/spec.md`
 - 用例规范：`api_case/<一级模块>/<二级子模块>.md`
-- 自动化代码：`core/<模块>/`、`flow/<模块>/`、`case/<模块>/test_<模块>.py`、`data_layer/<模块>/` 四层
+- 执行方式：由模型临时编写接口调用或使用现有 HTTP 调试工具完成，不沉淀脚本
 - 归档后：`testspec/specs/api_case/spec.md`
 
 ---
@@ -239,6 +238,6 @@ testspec --help                   # 查看帮助
 
 ## 致谢与许可
 
-TestSpec 基于 [OpenSpec](https://github.com/Fission-AI/OpenSpec)（MIT 许可）二次开发，在其规范驱动工作流与技能机制的基础上，面向测试分析、用例生成与自动化落地做了重构和扩展。感谢 OpenSpec 项目及其贡献者。
+TestSpec 基于 [OpenSpec](https://github.com/Fission-AI/OpenSpec)（MIT 许可）二次开发，在其规范驱动工作流与技能机制的基础上，面向测试分析、用例生成与执行用例落地做了重构和扩展。感谢 OpenSpec 项目及其贡献者。
 
 本项目采用 [MIT 许可证](LICENSE)，并保留上游 OpenSpec 的原始版权声明。

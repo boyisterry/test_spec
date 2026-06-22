@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -20,10 +20,6 @@ const uiValidationStrategySkill = read('skills/ui-validation-strategy/SKILL.md')
 const commandSchema = read('src/commands/schema.ts');
 const knowledgeSkeleton = read('src/core/shared/knowledge-skeleton.ts');
 const archiveKnowledgeWorkflow = read('src/core/templates/workflows/archive-knowledge.ts');
-const codegenPy = read('skills/ui-playwright-test/lib/codegen.py');
-const regressionPy = read('skills/ui-playwright-test/lib/regression.py');
-const caseParserPy = read('skills/ui-playwright-test/lib/case_parser.py');
-const uiReadmeTpl = read('skills/ui-playwright-test/templates/README.md.tpl');
 const skillNames = [
   'api-basic-validation',
   'api-compatibility',
@@ -88,13 +84,20 @@ describe('module-based case output contract', () => {
     expect(fnSkill).toContain('function_case/<一级模块>/<二级子模块>.md');
   });
 
-  it('functional case skill requires explicit steps and expected-result verification blocks', () => {
-    expect(fnSkill).toContain('步骤描述：');
-    expect(fnSkill).toContain('预期结果：');
-    expect(fnSkill).toContain('每条用例的 `步骤描述` 必须从 `【1】` 开始');
+  it('functional case skill requires explicit data, operation, and verification blocks', () => {
+    expect(fnSkill).toContain('数据准备：');
+    expect(fnSkill).toContain('操作步骤：');
+    expect(fnSkill).toContain('验证点：');
+    expect(fnSkill).toContain('`数据准备` 使用 `【D1】`');
+    expect(fnSkill).toContain('`操作步骤` 使用 `【S1】`');
+    expect(fnSkill).toContain('`验证点` 使用 `【V1】`');
+    expect(fnSkill).toContain('验证点必须包含 `[逻辑]` 和 `[数据库]`');
     expect(fnSkill).toContain('禁止跳号、重号或承接上一条用例编号');
-    expect(fnSkill).toContain('每条用例都显式包含 `步骤描述` 和 `预期结果` 字段');
+    expect(fnSkill).toContain('每条用例都显式包含 `操作步骤` 和 `验证点` 字段');
     expect(fnSkill).toContain('一级模块使用 `### <一级模块>`，二级功能点使用 `#### <二级功能点>`');
+    expect(fnSkill).not.toContain('步骤描述：');
+    expect(fnSkill).not.toContain('预期结果：');
+    expect(fnSkill).not.toContain('前置条件：');
     expect(fnSkill).not.toContain('预期结果（验证点）');
     expect(fnSkill).not.toContain('## 一、<一级模块>');
     expect(fnSkill).not.toContain('### 1.1 <二级功能点>');
@@ -151,58 +154,48 @@ describe('module-based case output contract', () => {
     expect(commandSchema).not.toContain('\u{2705}');
   });
 
-  it('API cases output to api_case/<module>/<submodule>.md and keep the 4-layer code design', () => {
+  it('API cases output to api_case/<module>/<submodule>.md without persistent scripts', () => {
     expect(schema).toContain('api_case/<一级模块>/<二级子模块>.md');
     expect(commandSchema).toContain('api_case/<一级模块>/<二级子模块>.md');
     expect(apiTpl).toContain('api_case/<一级模块>/<二级子模块>.md');
     expect(apiSkill).toContain('api_case/<一级模块>/<二级子模块>.md');
-    // Code layering preserved (existing section uses <模块名>).
-    expect(apiSkill).toContain('core/<模块名>/');
-    expect(apiSkill).toContain('flow/<模块名>/');
-    expect(apiSkill).toContain('case/<模块名>/');
-    expect(apiSkill).toContain('data_layer/<模块名>/');
+    expect(apiSkill).toContain('不沉淀执行脚本');
+    expect(apiSkill).toContain('模型临时编写接口调用');
+    expect(apiSkill).toContain('数据准备');
+    expect(apiSkill).toContain('操作步骤');
+    expect(apiSkill).toContain('验证点');
+    expect(apiSkill).not.toContain('core/<模块名>/');
+    expect(apiSkill).not.toContain('flow/<模块名>/');
+    expect(apiSkill).not.toContain('data_layer/<模块名>/');
   });
 
-  it('API report skill is reachable from the main generation chain', () => {
-    expect(apiSkill).toContain('`api-report` skill');
-    expect(apiSkill).toContain('读取 `api-report` skill');
-    expect(fnSkill).toContain('`api-report` skill');
-  });
-
-  it('keeps Allure HTML report commands in api-report as the single source of truth', () => {
+  it('keeps legacy Allure HTML report commands isolated in api-report', () => {
     expect(apiReportSkill).toContain('allure generate ./allure-results -o ./allure-report --clean');
     expect(apiReportSkill).toContain('allure.cmd generate ./allure-results -o ./allure-report --clean');
     expect(apiReportSkill).toContain('allure open ./allure-report -p 8080');
     expect(apiReportSkill).toContain('allure.cmd open ./allure-report -p 8080');
     expect(apiReportSkill).not.toContain('-p 8088');
 
-    expect(uiSkill).toContain('读取 `api-report` skill');
+    expect(apiSkill).not.toContain('`api-report` skill');
+    expect(fnSkill).not.toContain('`api-report` skill');
     expect(uiSkill).not.toContain('allure generate ./allure-results');
     expect(uiSkill).not.toContain('allure open ./allure-report');
     expect(uiSkill).not.toContain('-p 8088');
   });
 
-  it('UI case docs output to ui_case/<module>/<submodule>.md; UI code is module-top-level under ui_cases/', () => {
+  it('UI case docs output to ui_case/<module>/<submodule>.md without persistent scripts', () => {
     expect(schema).toContain('ui_case/<一级模块>/<二级子模块>.md');
     expect(commandSchema).toContain('ui_case/<一级模块>/<二级子模块>.md');
     expect(uiTpl).toContain('ui_case/<一级模块>/<二级子模块>.md');
     expect(uiSkill).toContain('ui_case/<一级模块>/<二级子模块>.md');
-    expect(uiSkill).toContain('ui_cases/<一级模块>/');
-    expect(codegenPy).toContain('--module <一级模块>');
-    expect(regressionPy).toContain('ui_cases/<一级模块>');
-    expect(caseParserPy).toContain('### <一级模块>');
-    expect(caseParserPy).toContain('#### <二级子模块>');
-    expect(uiReadmeTpl).toContain('{{module_name}}');
-  });
-
-  it('UI Playwright skill defines the <skill_dir> placeholder before command examples', () => {
-    const definitionIndex = indexOfRequired(
-      uiSkill,
-      '`<skill_dir>` = 当前 `ui-playwright-test` skill 根目录'
-    );
-    expect(definitionIndex).toBeLessThan(
-      indexOfRequired(uiSkill, 'python <skill_dir>/lib/env_check.py')
-    );
+    expect(uiSkill).toContain('模型调用 Playwright 工具即时操作浏览器');
+    expect(uiSkill).toContain('不沉淀执行脚本');
+    expect(uiSkill).toContain('数据准备');
+    expect(uiSkill).toContain('操作步骤');
+    expect(uiSkill).toContain('验证点');
+    expect(uiSkill).not.toContain('python <skill_dir>/lib');
+    expect(existsSync(path.join(ROOT, 'skills/ui-playwright-test/lib/codegen.py'))).toBe(false);
+    expect(existsSync(path.join(ROOT, 'skills/ui-playwright-test/templates/README.md.tpl'))).toBe(false);
   });
 
   it('UI validation strategy avoids nonexistent Playwright expect matchers', () => {
@@ -248,11 +241,11 @@ describe('module-based case output contract', () => {
     expect(fnSkill).not.toContain(oldResourceCreationRoute);
     expect(fnSkill).not.toContain(oldResponsiveRoute);
 
-    expect(uiSkill).toContain('## §14. 移动 Web 执行接线');
-    expect(uiSkill).toContain(
-      '移动端触屏、横竖屏、软键盘、DPR、浏览器矩阵和视觉断言策略以 `ui-compatibility-test` skill 为唯一事实源'
-    );
-    expect(uiSkill).not.toContain('## §14. 移动 Web 配置');
+    expect(uiSkill).toContain('## §11. 按需调用辅助 Skill');
+    expect(uiSkill).toContain('`ui-concurrency-test` skill 全文');
+    expect(uiSkill).toContain('`ui-compatibility-test` skill 全文');
+    expect(uiSkill).not.toContain('Solidify');
+    expect(uiSkill).not.toContain('Regression');
   });
 
   it('UI Playwright skill section numbering is continuous', () => {
@@ -320,8 +313,7 @@ describe('module-based case output contract', () => {
     const docs: Array<[string, string]> = [
       ['schema', schema], ['fnTpl', fnTpl], ['apiTpl', apiTpl], ['uiTpl', uiTpl],
       ['analysisTpl', analysisTpl], ['fnSkill', fnSkill], ['apiSkill', apiSkill], ['uiSkill', uiSkill],
-      ['commandSchema', commandSchema], ['codegenPy', codegenPy], ['regressionPy', regressionPy],
-      ['caseParserPy', caseParserPy], ['uiReadmeTpl', uiReadmeTpl],
+      ['commandSchema', commandSchema],
     ];
     const hits: string[] = [];
     for (const [name, body] of docs) {

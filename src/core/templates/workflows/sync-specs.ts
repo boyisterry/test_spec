@@ -6,7 +6,7 @@
  */
 import type { SkillTemplate, CommandTemplate } from '../types.js';
 
-const SYNC_SPECS_INSTRUCTIONS = `将某个 TestSpec 变更中的功能用例、UI 用例映射和接口自动化用例增量同步到主规范目录。
+const SYNC_SPECS_INSTRUCTIONS = `将某个 TestSpec 变更中的功能用例、UI 用例映射和接口执行用例增量同步到主规范目录。
 
 **输入**
 - 可以指定变更名，例如 \`/tpsx:sync add-payment-test\`。
@@ -21,15 +21,15 @@ const SYNC_SPECS_INSTRUCTIONS = `将某个 TestSpec 变更中的功能用例、U
 - 接口用例主规范：\`testspec/specs/api_case/spec.md\`
 
 **同步步骤**
-1. 读取变更目录下的功能用例、UI 用例映射和接口自动化用例增量文件。
+1. 读取变更目录下的功能用例、UI 用例映射和接口执行用例增量文件。
 2. 分别读取对应主规范文件；如果主规范不存在，可以新建。
 3. 按 TestSpec delta 语义合并：
    - \`ADDED Requirements\`：TestSpec 底层增量段，表示新增用例组；若已存在，按修改处理。
    - \`MODIFIED Requirements\`：TestSpec 底层增量段，只合并被修改或新增的 Scenario，保留未提到的既有内容。
    - \`REMOVED Requirements\`：从主规范移除对应 Requirement，并保留必要迁移说明。
    - \`RENAMED Requirements\`：按 FROM/TO 重命名。
-4. 同步 UI 用例映射时，保留功能用例标题、UI 用例 ID、UI 平台、自动化状态和阻塞原因。
-5. 同步接口用例时，保留与 \`api-test-case-generator\` 相关的自动化映射、pytest/allure 标记、core/flow/case/data_layer 建议。
+4. 同步 UI 用例映射时，保留功能用例标题、UI 用例 ID、执行方式、状态、数据准备、操作步骤、验证点和阻塞原因。
+5. 同步接口用例时，保留与 \`api-test-case-generator\` 相关的数据准备、操作步骤、验证点、FunctionCaseID 和执行方式。
 6. 输出同步摘要，列出每个目录新增、修改、删除、重命名的 Requirement。
 
 **合并原则**
@@ -41,13 +41,13 @@ const SYNC_SPECS_INSTRUCTIONS = `将某个 TestSpec 变更中的功能用例、U
 **完成后输出**
 - 变更名
 - 已同步的目标文件
-- 功能用例、UI 用例映射和接口自动化用例的变更摘要
+- 功能用例、UI 用例映射和接口执行用例的变更摘要
 - 是否存在需要用户确认的冲突或待办`;
 
 export function getSyncSpecsSkillTemplate(): SkillTemplate {
   return {
     name: 'testspec-sync-specs',
-    description: '把变更中的功能用例、UI 用例映射和接口自动化用例增量同步到主规范目录，但不归档变更。',
+    description: '把变更中的功能用例、UI 用例映射和接口执行用例增量同步到主规范目录，但不归档变更。',
     instructions: SYNC_SPECS_INSTRUCTIONS,
     license: 'MIT',
     compatibility: 'Requires testspec CLI.',
@@ -58,7 +58,7 @@ export function getSyncSpecsSkillTemplate(): SkillTemplate {
 export function getTpsxSyncCommandTemplate(): CommandTemplate {
   return {
     name: 'TPSX: Sync',
-    description: '同步功能用例、UI用例映射和接口自动化用例增量到主规范目录',
+    description: '同步功能用例、UI用例映射和接口执行用例增量到主规范目录',
     category: 'Workflow',
     tags: ['workflow', 'specs', 'experimental'],
     content: SYNC_SPECS_INSTRUCTIONS,

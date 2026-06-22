@@ -299,10 +299,13 @@ Here's the spec:
 
 #### Scenario: <Scenario name>
 
-- **Preconditions**: <preconditions>
-- **Test Data**: <test data>
-- **Steps**: <steps>
-- **Expected Result**: <expected result>
+- **数据准备**:
+  - 【D1】<test data, role, state, config, or dependency>
+- **操作步骤**:
+  - 【S1】<operation step>
+- **验证点**:
+  - 【V1】【逻辑】<logic verification>
+  - 【V2】【数据库】<database verification>
 
 ---
 

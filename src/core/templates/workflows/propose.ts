@@ -3,17 +3,17 @@
  */
 import type { SkillTemplate, CommandTemplate } from '../types.js';
 
-const PROPOSE_INSTRUCTIONS = `创建新的 TestSpec 测试变更，并一次性生成测试分析、测试计划、功能用例、UI 自动化用例关联、接口自动化用例和执行任务。
+const PROPOSE_INSTRUCTIONS = `创建新的 TestSpec 测试变更，并一次性生成测试分析、测试计划、功能用例、UI 执行用例关联、接口执行用例和执行任务。
 
 将生成以下产物：
 - \`analysis.md\`：测试分析，基于用户输入和文档拆解测试范围、风险、测试点和优先级。
 - \`test_plan.md\`：测试计划，列出本次测试需要涉及的系统、模块、页面、接口、环境、数据和完成标准。
 - \`specs/function_case/spec.md\`：功能用例追踪规范；最终 Markdown 脑图同步写入 \`function_case/<一级模块>/<二级子模块>.md\`。
-- \`specs/ui_case/spec.md\`：UI 自动化用例映射；UI 用例在 UI 平台或项目 UI 自动化工具中创建，并把 UI 用例 ID 回写到功能用例。
-- \`specs/api_case/spec.md\`：接口自动化用例追踪规范；接口自动化用例或设计同步写入 \`api_case/<一级模块>/<二级子模块>.md\`。
-- \`tasks.md\`：接口自动化和 UI 自动化执行、结果分析、调试、复测和检查任务。
+- \`specs/ui_case/spec.md\`：UI 执行用例映射；UI 用例由模型调用 Playwright 工具即时执行，并把 UI 用例 ID 回写到功能用例。
+- \`specs/api_case/spec.md\`：接口执行用例追踪规范；接口执行用例同步写入 \`api_case/<一级模块>/<二级子模块>.md\`。
+- \`tasks.md\`：接口用例和 UI 用例执行、结果分析、调试、复测和检查任务。
 
-完成后使用 \`/tpsx:apply\` 执行接口自动化和 UI 自动化并分析结果。
+完成后使用 \`/tpsx:apply\` 执行接口用例和 UI 用例并分析结果。
 
 ---
 
@@ -24,7 +24,7 @@ const PROPOSE_INSTRUCTIONS = `创建新的 TestSpec 测试变更，并一次性�
 1. **确认测试目标**
 
    如果输入不清晰，询问：
-   > "需要为哪个项目、功能、接口或变更生成测试分析、测试计划和自动化用例？"
+   > "需要为哪个项目、功能、接口或变更生成测试分析、测试计划和执行用例？"
 
    根据描述生成 kebab-case 名称，例如 "订单支付回调用例" -> \`order-payment-callback-test\`。
 
@@ -68,7 +68,7 @@ const PROPOSE_INSTRUCTIONS = `创建新的 TestSpec 测试变更，并一次性�
    按返回的 \`template\`、\`instruction\`、\`outputPath\` 写入文件。
 
    生成用例时必须先查：
-   - 项目已有功能用例、接口自动化用例、UI 自动化用例和测试文档
+   - 项目已有功能用例、接口执行用例、UI 执行用例和测试文档
    - \`function_case/<一级模块>/<二级子模块>.md\`
    - \`api_case/<一级模块>/<二级子模块>.md\`
    - \`ui_case/<一级模块>/<二级子模块>.md\`
@@ -91,9 +91,9 @@ const PROPOSE_INSTRUCTIONS = `创建新的 TestSpec 测试变更，并一次性�
 - 变更名称和目录
 - 测试分析和测试计划写入的位置
 - 功能用例 Markdown 脑图位置
-- UI 自动化用例映射和功能用例回写情况
-- 接口自动化用例位置
-- 下一步：运行 \`/tpsx:apply\` 执行接口自动化、UI 自动化并分析结果
+- UI 执行用例映射和功能用例回写情况
+- 接口执行用例位置
+- 下一步：运行 \`/tpsx:apply\` 执行接口用例、UI 用例并分析结果
 
 **约束**
 
@@ -102,8 +102,8 @@ const PROPOSE_INSTRUCTIONS = `创建新的 TestSpec 测试变更，并一次性�
 - 用例生成时若总数超过单 agent 上限（接口 >20 / UI >10 / 功能 >30 或一级模块 ≥2），主 agent 必须按一级模块拆分子 agent，参见对应 skill 的"多 Agent 拆分策略"章节。
 - 功能用例只根据测试分析和测试计划生成，不创建额外分析文件。
 - 功能用例不生成 CSV，只生成 Markdown 脑图。
-- UI 用例必须关联功能用例，并回写 UI 用例 ID；没有平台权限或工具不可用时不得伪造 ID。
-- 接口自动化用例根据测试分析和用户提供的接口文档生成。
+- UI 用例必须关联功能用例，并回写 UI 用例 ID；没有页面路径、测试数据、鉴权状态或 Playwright 工具不可用时不得伪造 ID。
+- 接口执行用例根据测试分析和用户提供的接口文档生成。
 - 测试分析归档时只归档测试分析和测试计划。
 - 功能用例遵循 \`gen-req-test-cases\` 技能规范。
 - UI 用例遵循 \`ui-playwright-test\` 技能规范。
@@ -113,7 +113,7 @@ const PROPOSE_INSTRUCTIONS = `创建新的 TestSpec 测试变更，并一次性�
 export function getTpsxProposeSkillTemplate(): SkillTemplate {
   return {
     name: 'testspec-propose',
-    description: '创建 TestSpec 测试变更，并一次性生成测试分析、测试计划、功能用例、UI 自动化关联、接口自动化用例和执行任务。',
+    description: '创建 TestSpec 测试变更，并一次性生成测试分析、测试计划、功能用例、UI 执行用例、接口执行用例和执行任务。',
     instructions: PROPOSE_INSTRUCTIONS,
     license: 'MIT',
     compatibility: 'Requires testspec CLI.',
@@ -124,7 +124,7 @@ export function getTpsxProposeSkillTemplate(): SkillTemplate {
 export function getTpsxProposeCommandTemplate(): CommandTemplate {
   return {
     name: 'TPSX: Propose',
-    description: '生成测试分析、测试计划、功能用例、UI自动化关联、接口自动化用例和执行任务',
+    description: '生成测试分析、测试计划、功能用例、UI执行用例、接口执行用例和执行任务',
     category: 'Workflow',
     tags: ['workflow', 'artifacts', 'testing'],
     content: PROPOSE_INSTRUCTIONS.replace(

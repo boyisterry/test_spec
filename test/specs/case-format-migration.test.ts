@@ -33,7 +33,7 @@ describe('case-format-migration skill', () => {
     const s = read('skills/case-format-migration/SKILL.md');
     expect(s).toContain('function_case/<一级模块>/<二级子模块>.md');
     expect(s).toContain('api_case/<一级模块>/<二级子模块>.md');
-    expect(s).toContain('ui_cases/<一级模块>/');
+    expect(s).toContain('ui_case/<一级模块>/<二级子模块>.md');
     expect(s).toContain('项目根单一全局 `.case-index.json`');
   });
 

@@ -37,7 +37,7 @@ import type { CommandContent } from '../command-generation/index.js';
 
 const UI_PLAYWRIGHT_TEST_FALLBACK_TEMPLATE = {
   name: 'ui-playwright-test',
-  description: '基于四阶段流水线（Preflight → Explore → Solidify → Regression）生成可独立执行的 pytest-playwright UI 自动化测试脚本。支持 Web 与移动 Web（device emulation）、Allure 报告、FC↔UC 双向追溯。当用户提到"UI测试""playwright""UI自动化""POM""e2e"时触发。',
+  description: '生成不沉淀执行脚本的 UI 执行用例；用例按“数据准备 / 操作步骤 / 验证点”保存，执行时由模型调用 Playwright 工具即时操作浏览器完成。',
   license: 'MIT',
   compatibility: 'Requires testspec CLI.',
   metadata: {
@@ -417,26 +417,7 @@ ${instructions}
  * keyed by skill dirName.
  */
 export const SKILL_ASSET_FILES: Record<string, string[]> = {
-  'ui-playwright-test': [
-    'assets/conftest.py',
-    'assets/pytest.ini',
-    'assets/requirements.txt',
-    'docs/playwright_locator_cheatsheet.md',
-    'lib/__init__.py',
-    'lib/case_parser.py',
-    'lib/codegen.py',
-    'lib/env_check.py',
-    'lib/explorer.py',
-    'lib/regression.py',
-    'templates/README.md.tpl',
-    'templates/conftest.py.tpl',
-    'templates/pytest.ini.tpl',
-    'templates/cases/__init__.py.tpl',
-    'templates/cases/test_case.py.tpl',
-    'templates/pages/__init__.py.tpl',
-    'templates/pages/base_page.py.tpl',
-    'templates/pages/page.py.tpl',
-  ],
+  'ui-playwright-test': [],
 };
 
 /**

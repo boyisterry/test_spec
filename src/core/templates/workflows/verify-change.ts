@@ -31,7 +31,7 @@ const VERIFY_INSTRUCTIONS = `Verify that a TestSpec change has been analyzed, co
    testspec instructions apply --change "<name>" --json
    \`\`\`
 
-   Read all files in \`contextFiles\`, especially analysis.md, test_plan.md, specs/function_case/spec.md, specs/ui_case/spec.md, specs/api_case/spec.md, and tasks.md. Also inspect root-level \`function_case/<一级模块>/<二级子模块>.md\`, \`ui_case/<一级模块>/<二级子模块>.md\`, \`api_case/<一级模块>/<二级子模块>.md\`, and \`ui_cases/<一级模块>/\` outputs when present.
+   Read all files in \`contextFiles\`, especially analysis.md, test_plan.md, specs/function_case/spec.md, specs/ui_case/spec.md, specs/api_case/spec.md, and tasks.md. Also inspect root-level \`function_case/<一级模块>/<二级子模块>.md\`, \`ui_case/<一级模块>/<二级子模块>.md\`, and \`api_case/<一级模块>/<二级子模块>.md\` outputs when present.
 
 4. **Verify completeness**
 
@@ -41,17 +41,18 @@ const VERIFY_INSTRUCTIONS = `Verify that a TestSpec change has been analyzed, co
    - Functional case Markdown mind-map files exist under \`function_case/<一级模块>/<二级子模块>.md\`; no CSV functional-case output is required or expected.
    - UI case mapping exists under \`specs/ui_case/spec.md\`, and functional cases are marked with UI case IDs or explicit pending/blocker reasons.
    - UI case docs exist under \`ui_case/<一级模块>/<二级子模块>.md\` when UI cases are generated.
-   - API automation case or automation design files exist under \`api_case/<一级模块>/<二级子模块>.md\`.
+   - API execution case files exist under \`api_case/<一级模块>/<二级子模块>.md\`.
    - Existing project cases or \`testspec/specs/function_case/spec.md and testspec/specs/api_case/spec.md\` were considered before adding new cases.
    - tasks.md exists and checkbox progress matches actual execution.
    - Every high-risk function point in analysis.md maps to at least one case scenario.
 
 5. **Verify correctness**
 
-   - Functional cases include preconditions, data, steps, and expected results where applicable.
-   - Functional case steps and expected results use matching \`【N】\` numbering.
-   - UI cases are associated with functional cases and do not contain fabricated UI platform IDs.
-   - API automation cases include method/path, request, headers/auth, response assertions, error assertions, and side effects where applicable.
+   - Functional cases include \`数据准备\`, \`操作步骤\`, and \`验证点\`.
+   - Functional case data/step/verification blocks use \`【D#】\`, \`【S#】\`, and \`【V#】\` numbering.
+   - UI cases are associated with functional cases and do not contain fabricated UI IDs or script paths.
+   - API cases include method/path, request, headers/auth, data preparation, operation steps, and verification points where applicable.
+   - UI/API verification points include database and logic validation, or an explicit reason why either is not applicable.
    - Scenarios use exactly \`#### Scenario:\` headings so TestSpec validation can parse them.
    - MODIFIED cases include full requirement blocks from existing specs.
    - Execution evidence is sufficient for passed, failed, debugged, and retested cases.

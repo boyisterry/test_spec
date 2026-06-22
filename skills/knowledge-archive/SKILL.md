@@ -124,9 +124,9 @@ status: active|deprecated|conflict
 | 测试分析 | `testspec/changes/<id>/analysis.md` | 提炼 domain / entity / process |
 | 测试计划 | `testspec/changes/<id>/test_plan.md` | 提炼 risk / 回归范围 |
 | 功能用例 | `testspec/changes/<id>/specs/function_case/spec.md` + `function_case/<一级模块>/<二级子模块>.md` | 提炼 rule / state-machine / 边界 |
-| 接口用例 | `testspec/changes/<id>/specs/api_case/spec.md` + 自动化代码 | 提炼 contract / field / boundary rule |
-| UI 用例 | `testspec/changes/<id>/specs/ui_case/spec.md` + Playwright 脚本 | 提炼 process / risk / lesson |
-| 接口报告 | `reports/api/*.html` 或用户提供的 allure 报告路径 | 提炼 contract（实际请求/响应） |
+| 接口用例 | `testspec/changes/<id>/specs/api_case/spec.md` + `api_case/<一级模块>/<二级子模块>.md` + 执行证据 | 提炼 contract / field / boundary rule |
+| UI 用例 | `testspec/changes/<id>/specs/ui_case/spec.md` + `ui_case/<一级模块>/<二级子模块>.md` + Playwright 执行证据 | 提炼 process / risk / lesson |
+| 接口执行证据 | 请求/响应记录、数据库验证结论、日志摘要 | 提炼 contract（实际请求/响应） |
 | 缺陷清单 | 用户提供 BUG 列表（id + 描述 + 修复 PR） | 提炼 lesson / risk |
 | PR diff | 本次 change 关联的 commit range | 锁定 source 字段 |
 
@@ -363,16 +363,13 @@ relevant_risks   = grep(knowledge/risks/, applies_to in matched_entity)
 
 ### 引用规约
 
-被调用 skill 生成的用例必须在 docstring / Allure 注解中**反向引用**命中的知识节点 id：
+被调用 skill 生成的用例必须在 Scenario 的 `Refs` 字段中**反向引用**命中的知识节点 id：
 
-```python
-@allure.title("订单金额上限边界")
-def test_amount_boundary():
-    """
-    Refs:
-      - knowledge/rules/amount-upper-limit.md
-      - knowledge/fields/order-amount.md
-    """
+```markdown
+#### Scenario: 订单金额上限边界
+- **Refs**:
+  - knowledge/rules/amount-upper-limit.md
+  - knowledge/fields/order-amount.md
 ```
 
 便于后续归档时追溯"这条用例对应哪条业务知识"。

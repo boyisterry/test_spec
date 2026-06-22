@@ -26,7 +26,6 @@ const ARCHIVE_CHANGE_INSTRUCTIONS = `归档一个已完成的 TestSpec 测试分
    - \`function_case/<一级模块>/<二级子模块>.md\`
    - \`api_case/<一级模块>/<二级子模块>.md\`
    - \`ui_case/<一级模块>/<二级子模块>.md\`
-   - \`ui_cases/<一级模块>/\`
    - 功能用例中是否已回写 UI 用例 ID 或待生成原因
 5. 读取 \`tasks.md\`，统计未完成任务 \`- [ ]\`。
 6. 如果存在未完成工件或任务，先向用户说明风险，并确认是否继续。
@@ -34,8 +33,8 @@ const ARCHIVE_CHANGE_INSTRUCTIONS = `归档一个已完成的 TestSpec 测试分
 **归档范围**
 - 归档只沉淀测试分析和测试计划：\`analysis.md\`、\`test_plan.md\`。
 - 功能用例继续保留在 \`function_case/<一级模块>/<二级子模块>.md\`。
-- 接口自动化用例继续保留在 \`api_case/<一级模块>/<二级子模块>.md\`。
-- UI 用例规范继续保留在 \`ui_case/<一级模块>/<二级子模块>.md\`，UI 自动化代码继续保留在 \`ui_cases/<一级模块>/\`。
+- 接口执行用例继续保留在 \`api_case/<一级模块>/<二级子模块>.md\`。
+- UI 用例规范继续保留在 \`ui_case/<一级模块>/<二级子模块>.md\`；UI/API 执行脚本不作为归档产物沉淀。
 - \`specs/function_case\`、\`specs/ui_case\`、\`specs/api_case\` 和 \`tasks.md\` 作为过程记录随变更目录保留，但归档摘要只强调测试分析和测试计划。
 
 **执行归档**
@@ -48,7 +47,7 @@ const ARCHIVE_CHANGE_INSTRUCTIONS = `归档一个已完成的 TestSpec 测试分
 - 使用的 schema
 - 归档路径
 - 已归档的测试分析和测试计划路径
-- 功能用例、UI 用例和接口自动化用例保留位置
+- 功能用例、UI 用例和接口执行用例保留位置
 - 是否带着未完成工件或未完成任务归档
 
 **守则**
@@ -60,7 +59,7 @@ const ARCHIVE_CHANGE_INSTRUCTIONS = `归档一个已完成的 TestSpec 测试分
 export function getArchiveChangeSkillTemplate(): SkillTemplate {
   return {
     name: 'testspec-archive-change',
-    description: '归档已完成的测试分析和测试计划，并在归档前检查自动化执行闭环。',
+    description: '归档已完成的测试分析和测试计划，并在归档前检查用例执行闭环。',
     instructions: ARCHIVE_CHANGE_INSTRUCTIONS,
     license: 'MIT',
     compatibility: 'Requires testspec CLI.',

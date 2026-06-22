@@ -64,7 +64,7 @@ const ALWAYS_ON_SKILL_DIRS = ALWAYS_ON_SKILL_DIR_NAMES;
  * with stale skill folders that no longer match the registered skills.
  */
 const DEPRECATED_SKILL_DIRS = [
-  // Renamed in 0.1.4: legacy UI skill replaced by pytest-playwright skill.
+  // Renamed in 0.1.4: legacy UI skill replaced by ui-playwright-test skill.
   'ui-test-case-generator',
 ];
 
