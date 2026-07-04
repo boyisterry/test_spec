@@ -102,8 +102,8 @@ Common artifact patterns:
 - **analysis.md + test_plan.md**: First create the test analysis and test plan from user input and documents. The test plan lists involved modules, scope, environment, data, and completion criteria.
 - **specs/function_case/spec.md**: Generate functional case tracking specs from analysis.md/test_plan.md. Final functional cases are Markdown mind-map files under \`function_case/<一级模块>/<二级子模块>.md\`. Do not generate CSV.
 - **specs/ui_case/spec.md**: Generate UI automation mapping after function_case is complete. Create UI cases in the UI platform/tool and write UI case IDs back to the functional cases.
-- **specs/api_case/spec.md**: Generate API automation tracking specs from analysis.md/test_plan.md and the user's API docs. Final API automation cases or design files go under \`api_case/<一级模块>/<二级子模块>.md\`.
-- **tasks.md**: Break API automation execution, UI automation execution, result analysis, debugging, retest, regression, and final checks into checkboxed tasks.
+- **specs/api_case/spec.md**: Generate API execution case tracking specs from analysis.md/test_plan.md and the user's API docs. Final API execution case Markdown goes under \`api_case/<一级模块>/<二级子模块>.md\`.
+- **tasks.md**: Break API execution, UI execution, result analysis, debugging, retest, regression, and final checks into checkboxed tasks.
 
 For other schemas, follow the \`instruction\` field from the CLI output.
 
@@ -221,8 +221,8 @@ Common artifact patterns:
 - **analysis.md + test_plan.md**: First create the test analysis and test plan from user input and documents. The test plan lists involved modules, scope, environment, data, and completion criteria.
 - **specs/function_case/spec.md**: Generate functional case tracking specs from analysis.md/test_plan.md. Final functional cases are Markdown mind-map files under \`function_case/<一级模块>/<二级子模块>.md\`. Do not generate CSV.
 - **specs/ui_case/spec.md**: Generate UI automation mapping after function_case is complete. Create UI cases in the UI platform/tool and write UI case IDs back to the functional cases.
-- **specs/api_case/spec.md**: Generate API automation tracking specs from analysis.md/test_plan.md and the user's API docs. Final API automation cases or design files go under \`api_case/<一级模块>/<二级子模块>.md\`.
-- **tasks.md**: Break API automation execution, UI automation execution, result analysis, debugging, retest, regression, and final checks into checkboxed tasks.
+- **specs/api_case/spec.md**: Generate API execution case tracking specs from analysis.md/test_plan.md and the user's API docs. Final API execution case Markdown goes under \`api_case/<一级模块>/<二级子模块>.md\`.
+- **tasks.md**: Break API execution, UI execution, result analysis, debugging, retest, regression, and final checks into checkboxed tasks.
 
 For other schemas, follow the \`instruction\` field from the CLI output.
 

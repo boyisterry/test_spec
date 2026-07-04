@@ -258,7 +258,7 @@ testspec instructions analysis --change "<name>" --json
 Then write the analysis to \`testspec/changes/<name>/analysis.md\` and the plan to \`testspec/changes/<name>/test_plan.md\`.
 
 \`\`\`
-Test analysis and test plan saved. This is the baseline for functional, UI, and API automation cases.
+Test analysis and test plan saved. This is the baseline for functional, UI, and API execution cases.
 
 Next up: cases.
 \`\`\`

@@ -52,7 +52,7 @@ metadata:
 - **历史 UI 自动化代码**：`ui_cases/<需求>/...` 不再迁移为目标产物；备份到 `.case-migration-backup/<标识>/`，并在报告中标注“历史脚本，不进入新结构”。
 - **索引**：合并所有 `function_case/<需求>/.case-index.json` → 项目根**单一全局** `.case-index.json`；FC/AC/UC ID 不变（重命名保 ID），1FC:NAC:NUC 关联不丢；跨需求合并时做 ID 唯一性校验，冲突追加 `-2`/`-3`。
 
-**不动项**：`testspec/changes/<change>/specs/*/spec.md` 追踪规范、schema `generates`、接口四层代码结构。
+**不动项**：`testspec/changes/<change>/specs/*/spec.md` 追踪规范、schema `generates`；迁移不创建、不维护、不沉淀接口自动化代码结构。
 
 > 新建模块文件夹/子模块文件时，名称直接用中文模块名，非法路径字符（/ \ : * ? " < > |）替换为下划线，与生成阶段保持一致。
 
@@ -82,7 +82,7 @@ metadata:
 ## 5. 自检清单（迁移后强制）
 
 - [ ] 旧脑图已按一级/二级模块拆分到 `function_case/<一级模块>/<二级子模块>.md`，标题层级与用例 ID 保留。
-- [ ] 接口文档已归并到 `api_case/<一级模块>/<二级子模块>.md`；接口四层代码未改动。
+- [ ] 接口文档已归并到 `api_case/<一级模块>/<二级子模块>.md`；未创建、维护或沉淀接口自动化代码结构。
 - [ ] UI 文档已归并到 `ui_case/<一级模块>/<二级子模块>.md`；历史 `ui_cases/` 脚本已备份并标注为不进入新结构。
 - [ ] 所有 per-requirement `.case-index.json` 已合并入项目根单一全局 `.case-index.json`，FC/AC/UC 关联与 ID 唯一性校验通过。
 - [ ] 项目内已无任何旧格式信号（A/B/C/D）。

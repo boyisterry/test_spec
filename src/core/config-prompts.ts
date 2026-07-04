@@ -41,10 +41,10 @@ export function serializeConfig(config: Partial<ProjectConfig>): string {
   lines.push('#       - Create UI cases in the UI platform/tool');
   lines.push('#       - Write UI case IDs back to function cases');
   lines.push('#     api_case:');
-  lines.push('#       - Follow api-test-case-generator automation rules');
-  lines.push('#       - Save API automation cases under api_case/<一级模块>/<二级子模块>.md');
+  lines.push('#       - Follow api-test-case-generator execution-case rules');
+  lines.push('#       - Save API execution case Markdown under api_case/<一级模块>/<二级子模块>.md');
   lines.push('#     tasks:');
-  lines.push('#       - Include API/UI automation execution, result analysis, debugging, retest, and final checks');
+  lines.push('#       - Include API/UI execution, result analysis, debugging, retest, and final checks');
 
   return lines.join('\n') + '\n';
 }
