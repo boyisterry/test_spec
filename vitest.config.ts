@@ -31,6 +31,14 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     coverage: {
       reporter: ['text', 'json', 'html'],
+      thresholds: {
+        '**/src/gateway/**': {
+          lines: 75,
+          branches: 65,
+          functions: 75,
+          statements: 75
+        }
+      },
       exclude: [
         'node_modules/',
         'dist/',

@@ -17,6 +17,14 @@ import { FeedbackCommand } from '../commands/feedback.js';
 import { registerConfigCommand } from '../commands/config.js';
 import { registerSchemaCommand } from '../commands/schema.js';
 import { registerWorkspaceCommand } from '../commands/workspace.js';
+import { registerRunCommand } from '../commands/run.js';
+import { registerGatewayCommand } from '../commands/gateway.js';
+import { registerClientCommand } from '../commands/client.js';
+import { registerChatCommand } from '../commands/chat.js';
+import { registerSessionsCommand } from '../commands/sessions.js';
+import { registerSkillsCommand } from '../commands/skills.js';
+import { registerPromptCommand } from '../commands/prompt.js';
+import { registerAgentsCommand } from '../commands/agents.js';
 import {
   statusCommand,
   instructionsCommand,
@@ -287,6 +295,14 @@ registerSpecCommand(program);
 registerConfigCommand(program);
 registerSchemaCommand(program);
 registerWorkspaceCommand(program);
+registerRunCommand(program);
+registerClientCommand(program);
+registerChatCommand(program);
+registerSessionsCommand(program);
+registerAgentsCommand(program);
+registerSkillsCommand(program);
+registerPromptCommand(program);
+registerGatewayCommand(program);
 
 // Top-level validate command
 program

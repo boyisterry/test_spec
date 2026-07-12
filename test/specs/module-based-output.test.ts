@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, type Stats } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -49,14 +49,26 @@ const textFileExtensions = new Set([
   '.json',
   '.tpl',
 ]);
-const ignoredDirs = new Set(['.git', 'dist', 'node_modules', 'coverage']);
+const ignoredDirs = new Set(['.git', 'dist', 'node_modules', 'coverage', 'temp', '.testspec']);
 
 function collectTextFiles(dir: string): string[] {
-  const entries = readdirSync(dir);
+  let entries: string[];
+  try {
+    entries = readdirSync(dir);
+  } catch {
+    return [];
+  }
   const files: string[] = [];
   for (const entry of entries) {
     const fullPath = path.join(dir, entry);
-    const stat = statSync(fullPath);
+    let stat: Stats;
+    try {
+      stat = statSync(fullPath);
+    } catch {
+      // Entry may be removed concurrently by other tests (e.g. scratch dirs
+      // under temp/). Skip vanished entries instead of failing the walk.
+      continue;
+    }
     if (stat.isDirectory()) {
       if (!ignoredDirs.has(entry)) {
         files.push(...collectTextFiles(fullPath));

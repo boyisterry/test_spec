@@ -1,0 +1,267 @@
+schema: testspec
+context: |
+  This repository uses TestSpec as a local multi-agent runtime for testing analysis,
+  case generation, API/UI execution, review, and knowledge archival.
+
+gateway:
+  server:
+    host: 127.0.0.1
+    port: 18789
+    dataDir: .testspec/data
+
+  claude:
+    executable: claude
+    defaultArgs:
+      outputFormat: stream-json
+      verbose: true
+      includePartialMessages: true
+      permissionMode: auto
+    extraArgs: []
+
+  activeProject: project-2
+  workProjects:
+    testspec-local:
+      description: Local TestSpec runtime project for this repository.
+      rootDir: /Users/li_air/workspace/test_spec/testspec/.testspec/workspaces/testspec-local
+      workDir: /Users/li_air/workspace/test_spec/testspec/.testspec/workspaces/testspec-local
+      addDirs:
+        - /Users/li_air/workspace/test_spec/testspec/.testspec/workspaces/testspec-local
+        - /Users/li_air/workspace/test_spec/testspec
+    project-2:
+      rootDir: /Users/li_air/tmp/pj2
+      workDir: /Users/li_air/tmp/pj2
+      addDirs:
+        - /Users/li_air/tmp/pj2
+
+  workspace:
+    cwd: /Users/li_air/tmp/pj2
+    sharedDir: /Users/li_air/tmp/pj2
+    runDir: .testspec/workspaces/testspec-local/runs
+    addDirs:
+      - /Users/li_air/tmp/pj2
+
+  masterAgent: testspec-leader
+
+  agentTemplates:
+    testspec-leader:
+      description: Leader agent that coordinates the complete TestSpec workflow and
+        delegates specialized work to testing sub-agents.
+      prompt: testspec/agents/testspec-leader.md
+      skills:
+        - testspec-leader-coordination
+        - test-analysis-planning
+        - testspec-case-review
+        - testspec-retrospective-knowledge
+        - knowledge-archive
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    test-analysis-agent:
+      description: Test analysis agent responsible for analysis.md, test_plan.md, risk
+        decomposition, module scope, and special coverage identification.
+      prompt: testspec/agents/test-analysis-agent.md
+      skills:
+        - test-analysis-planning
+        - knowledge-archive
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    case-writer-agent:
+      description: Case writing agent responsible for functional cases, API case
+        specs, UI case specs, tasks.md, indexes, and cross-case linkage.
+      prompt: testspec/agents/case-writer-agent.md
+      skills:
+        - testspec-case-writing-coordination
+        - gen-req-test-cases
+        - api-test-case-generator
+        - ui-playwright-test
+        - case-format-migration
+        - api-basic-validation
+        - api-compatibility
+        - api-idempotency
+        - ui-validation-strategy
+        - ui-boundary-validation
+        - ui-concurrency-test
+        - ui-exception-handling
+        - ui-permission-validation
+        - ui-compatibility-test
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    case-review-agent:
+      description: Case review agent responsible for checking completeness,
+        traceability, data preparation, validation points, and archive
+        readiness.
+      prompt: testspec/agents/case-review-agent.md
+      skills:
+        - testspec-case-review
+        - gen-req-test-cases
+        - api-test-case-generator
+        - ui-playwright-test
+        - case-format-migration
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    api-executor-agent:
+      description: API execution agent responsible for executing API cases with
+        temporary calls, recording evidence, debugging failures, and updating
+        tasks.
+      prompt: testspec/agents/api-executor-agent.md
+      skills:
+        - api-case-execution
+        - api-test-case-generator
+        - api-basic-validation
+        - api-compatibility
+        - api-idempotency
+        - api-report
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    ui-executor-agent:
+      description: UI execution agent responsible for running UI cases through
+        Playwright-style browser tools, recording evidence, and updating tasks.
+      prompt: testspec/agents/ui-executor-agent.md
+      skills:
+        - ui-case-execution
+        - ui-playwright-test
+        - ui-validation-strategy
+        - ui-boundary-validation
+        - ui-concurrency-test
+        - ui-exception-handling
+        - ui-permission-validation
+        - ui-compatibility-test
+        - api-test-case-generator
+        - api-idempotency
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    retrospective-knowledge-agent:
+      description: Retrospective and knowledge agent responsible for final review,
+        defect lessons, reusable business knowledge, and knowledge graph
+        updates.
+      prompt: testspec/agents/retrospective-knowledge-agent.md
+      skills:
+        - testspec-retrospective-knowledge
+        - knowledge-archive
+        - api-report
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+  agents:
+    testspec-leader:
+      description: Leader agent that coordinates the complete TestSpec workflow and
+        delegates specialized work to testing sub-agents.
+      prompt: testspec/agents/testspec-leader.md
+      skills:
+        - testspec-leader-coordination
+        - test-analysis-planning
+        - testspec-case-review
+        - testspec-retrospective-knowledge
+        - knowledge-archive
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    test-analysis-agent:
+      description: Test analysis agent responsible for analysis.md, test_plan.md, risk
+        decomposition, module scope, and special coverage identification.
+      prompt: testspec/agents/test-analysis-agent.md
+      skills:
+        - test-analysis-planning
+        - knowledge-archive
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    case-writer-agent:
+      description: Case writing agent responsible for functional cases, API case
+        specs, UI case specs, tasks.md, indexes, and cross-case linkage.
+      prompt: testspec/agents/case-writer-agent.md
+      skills:
+        - testspec-case-writing-coordination
+        - gen-req-test-cases
+        - api-test-case-generator
+        - ui-playwright-test
+        - case-format-migration
+        - api-basic-validation
+        - api-compatibility
+        - api-idempotency
+        - ui-validation-strategy
+        - ui-boundary-validation
+        - ui-concurrency-test
+        - ui-exception-handling
+        - ui-permission-validation
+        - ui-compatibility-test
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    case-review-agent:
+      description: Case review agent responsible for checking completeness,
+        traceability, data preparation, validation points, and archive
+        readiness.
+      prompt: testspec/agents/case-review-agent.md
+      skills:
+        - testspec-case-review
+        - gen-req-test-cases
+        - api-test-case-generator
+        - ui-playwright-test
+        - case-format-migration
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    api-executor-agent:
+      description: API execution agent responsible for executing API cases with
+        temporary calls, recording evidence, debugging failures, and updating
+        tasks.
+      prompt: testspec/agents/api-executor-agent.md
+      skills:
+        - api-case-execution
+        - api-test-case-generator
+        - api-basic-validation
+        - api-compatibility
+        - api-idempotency
+        - api-report
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    ui-executor-agent:
+      description: UI execution agent responsible for running UI cases through
+        Playwright-style browser tools, recording evidence, and updating tasks.
+      prompt: testspec/agents/ui-executor-agent.md
+      skills:
+        - ui-case-execution
+        - ui-playwright-test
+        - ui-validation-strategy
+        - ui-boundary-validation
+        - ui-concurrency-test
+        - ui-exception-handling
+        - ui-permission-validation
+        - ui-compatibility-test
+        - api-test-case-generator
+        - api-idempotency
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto
+
+    retrospective-knowledge-agent:
+      description: Retrospective and knowledge agent responsible for final review,
+        defect lessons, reusable business knowledge, and knowledge graph
+        updates.
+      prompt: testspec/agents/retrospective-knowledge-agent.md
+      skills:
+        - testspec-retrospective-knowledge
+        - knowledge-archive
+        - api-report
+      args:
+        model: DeepSeek-V4-Flash
+        permissionMode: auto

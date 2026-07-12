@@ -38,6 +38,13 @@ export const ProjectConfigSchema = z.object({
     )
     .optional()
     .describe('Per-artifact rules, keyed by artifact ID'),
+
+  // Optional: gateway runtime configuration. Detailed validation is handled by
+  // src/gateway/config so existing project-config parsing stays resilient.
+  gateway: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe('Project-local TestSpec runtime service configuration'),
 });
 
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
@@ -149,6 +156,16 @@ export function readProjectConfig(projectRoot: string): ProjectConfig | null {
         }
       } else {
         console.warn(`Invalid 'rules' field in config (must be object)`);
+      }
+    }
+
+    // Preserve gateway configuration for callers that need project-level runtime
+    // settings. Detailed validation lives in src/gateway/config.
+    if (raw.gateway !== undefined) {
+      if (typeof raw.gateway === 'object' && raw.gateway !== null && !Array.isArray(raw.gateway)) {
+        config.gateway = raw.gateway as Record<string, unknown>;
+      } else {
+        console.warn(`Invalid 'gateway' field in config (must be object)`);
       }
     }
 

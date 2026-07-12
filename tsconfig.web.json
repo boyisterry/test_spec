@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": [
+    "src/client/web/**/*.ts",
+    "src/client/core/browser-rpc-client.ts",
+    "src/client/core/config-model.ts",
+    "src/client/core/event-types.ts",
+    "src/client/core/session-model.ts",
+    "src/client/core/stream-format.ts"
+  ],
+  "exclude": ["node_modules", "dist", "test"]
+}

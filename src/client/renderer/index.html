@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TestSpec 客户端</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="logo-area">
+        <h1>TestSpec 客户端</h1>
+        <p id="projectRoot" class="muted"></p>
+      </div>
+      <div class="status-area">
+        <span class="status-label">运行状态</span>
+        <div id="status" class="status">连接中...</div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <nav class="sidebar" aria-label="项目空间">
+        <div class="sidebar-actions">
+          <button id="newChatButton" class="sidebar-action primary" type="button" data-view="chat">
+            <span class="sidebar-icon" aria-hidden="true">+</span>
+            <span>新对话</span>
+          </button>
+          <button id="newProjectButton" class="sidebar-action" type="button" data-view="setup">
+            <span class="sidebar-icon" aria-hidden="true">⌘</span>
+            <span>创建空间</span>
+          </button>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="sidebar-section-title">项目空间</div>
+          <div id="projectList" class="project-list"></div>
+        </div>
+
+        <div class="sidebar-footer">
+          <button id="settingsButton" class="settings-trigger" type="button" aria-label="系统设置" title="系统设置">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"></path>
+              <path d="M19.2 13.2c.06-.4.06-.8 0-1.2l2-1.55-2-3.46-2.47 1a7.1 7.1 0 0 0-1-.57L15.36 4h-4l-.37 3.42c-.35.16-.68.35-1 .57l-2.47-1-2 3.46L7.5 12c-.06.4-.06.8 0 1.2l-1.98 1.55 2 3.46 2.47-1c.32.22.65.41 1 .57l.37 3.42h4l.37-3.42c.35-.16.68-.35 1-.57l2.47 1 2-3.46-2-1.55Z"></path>
+            </svg>
+            <span>系统设置</span>
+          </button>
+        </div>
+      </nav>
+
+      <section class="panel view active" data-panel="setup">
+        <div class="setup-card">
+          <div class="section-header">
+            <div class="section-title">初始化工作项目</div>
+            <span class="subtitle">启动前必须配置工作项目目录；客户端会在该目录下创建 runs 与 agents 子目录</span>
+          </div>
+          <form id="setupForm" class="form-stack">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="setupProjectId">工作项目 ID</label>
+                <input id="setupProjectId" placeholder="default">
+              </div>
+              <div class="form-group">
+                <label for="setupRootDir">工作项目目录 *</label>
+                <div class="path-row">
+                  <input id="setupRootDir" placeholder=".testspec/workspaces/default">
+                  <button id="browseSetupRoot" type="button" class="secondary">选择</button>
+                </div>
+              </div>
+            </div>
+            <button type="submit">保存并进入工作台</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel view" data-panel="chat">
+        <div class="project-chat-header">
+          <div class="project-chat-copy">
+            <h2 id="activeProjectTitle">未选择项目空间</h2>
+            <p id="activeProjectSubtitle">创建或选择项目空间后开始对话和发布任务。</p>
+          </div>
+          <div class="project-chat-actions">
+            <button id="runInspectorButton" type="button" class="secondary">运行感知</button>
+            <button id="projectNewChat" type="button" class="secondary">新对话</button>
+            <button id="focusTaskComposer" type="button">发布任务</button>
+          </div>
+        </div>
+        <div id="transcript" class="transcript"></div>
+        <form id="composer" class="composer">
+          <div class="input-container">
+            <textarea id="prompt" rows="3" placeholder="发送任务给主调度智能体..."></textarea>
+          </div>
+          <div class="compose-row">
+            <input id="sessionId" placeholder="会话 UUID (可选，留空新建)">
+            <div class="select-wrapper">
+              <select id="agent"></select>
+            </div>
+            <div class="action-buttons">
+              <button type="submit" class="btn-send">发布任务</button>
+              <button id="cancelRun" type="button" class="secondary btn-cancel">中断执行</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <div id="settingsOverlay" class="settings-overlay" aria-hidden="true"></div>
+    <aside id="settingsDrawer" class="settings-drawer" aria-hidden="true" aria-label="系统设置">
+      <div class="settings-header">
+        <div>
+          <div class="settings-title">系统设置</div>
+          <div id="settingsActiveProject" class="settings-subtitle">当前项目空间：未配置</div>
+        </div>
+        <button id="closeSettings" type="button" class="secondary compact" aria-label="关闭设置">关闭</button>
+      </div>
+      <div class="settings-body">
+        <nav class="settings-tabs" aria-label="设置分类">
+          <button class="settings-tab active" type="button" data-settings-view="team">agent团队配置</button>
+          <button class="settings-tab" type="button" data-settings-view="agents">协同智能体</button>
+          <button class="settings-tab" type="button" data-settings-view="sessions">历史会话</button>
+          <button class="settings-tab" type="button" data-settings-view="runs">执行任务</button>
+          <button class="settings-tab" type="button" data-settings-view="config">系统配置</button>
+          <button class="settings-tab" type="button" data-settings-view="skills">技能提示词</button>
+        </nav>
+
+        <div class="settings-content">
+          <section class="settings-panel active" data-settings-panel="team">
+            <div class="team-config-grid">
+              <div class="team-config-sidebar">
+                <div class="section-title">agent 团队</div>
+                <div class="team-config-list">
+                  <div class="team-config-item active">当前主调度：<span id="teamMasterAgentName">-</span></div>
+                  <div class="team-config-item">系统提示词：<span id="teamSystemPromptPath">-</span></div>
+                  <div class="team-config-item">已注册职责：<span id="teamRegisteredResponsibilities">0</span></div>
+                </div>
+                <div class="section-title section-title-spaced">已加入团队的子 agent</div>
+                <div id="teamInsertedAgents" class="team-inserted-list empty-state">暂无插入的子 agent。</div>
+              </div>
+              <div class="team-config-main">
+                <div class="section-title">主 agent 系统提示词</div>
+                <form id="teamConfigForm" class="form-stack">
+                  <div class="form-grid compact-grid">
+                    <div class="form-group">
+                      <label for="teamMasterAgent">主调度智能体</label>
+                      <input id="teamMasterAgent" placeholder="例如: testspec-leader">
+                    </div>
+                    <div class="form-group">
+                      <label for="teamSystemPromptPathInput">系统提示词文件路径</label>
+                      <div class="path-row">
+                        <input id="teamSystemPromptPathInput" placeholder="例如: testspec/agents/testspec-leader.md">
+                        <button id="browseTeamSystemPromptPath" type="button" class="secondary">选择</button>
+                      </div>
+                    </div>
+                    <div class="form-group full-width">
+                      <label for="teamSystemPromptContent">系统提示词内容</label>
+                      <textarea id="teamSystemPromptContent" rows="14" placeholder="查看和编辑主 agent 的系统提示词 Markdown 内容"></textarea>
+                    </div>
+                  </div>
+                  <div class="button-row">
+                    <button type="submit">保存主 agent 提示词</button>
+                    <button id="refreshTeamConfig" type="button" class="secondary">刷新</button>
+                  </div>
+                </form>
+                <div class="section-title section-title-spaced">插拔式子 agent 配置</div>
+                <p class="subtitle">从模板插入子 agent 后，其职责会自动注册到主 agent 的 Delegation Model 段落。</p>
+                <div class="team-plugin-grid">
+                  <div class="team-plugin-panel">
+                    <div class="panel-title">可插入的子 agent</div>
+                    <div id="teamAvailableAgents" class="agent-list"></div>
+                  </div>
+                  <div class="team-plugin-panel">
+                    <div class="panel-title">已注册职责</div>
+                    <div id="teamResponsibilities" class="responsibility-list empty-state">暂无职责注册。</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-panel" data-settings-panel="agents">
+            <div class="two-column">
+              <div class="list-section">
+                <div class="section-title">当前团队智能体</div>
+                <div id="agentsConfig" class="agent-list"></div>
+                <div class="section-title section-title-spaced">智能体执行事件流</div>
+                <div id="agentEvents" class="events">等待任务启动...</div>
+              </div>
+              <div class="form-section">
+                <div class="section-header">
+                  <div class="section-title">智能体详细配置</div>
+                  <button id="newAgentButton" type="button" class="secondary">新建智能体</button>
+                </div>
+                <form id="agentForm" class="form-stack">
+                  <div class="form-group">
+                    <label for="agentName">智能体名称</label>
+                    <input id="agentName" placeholder="智能体唯一标识符 (例如: case-writer-agent)">
+                    <span class="subtitle">新建时可编辑；保存后名称不可修改。</span>
+                  </div>
+                  <div class="form-group">
+                    <label for="agentDescription">智能体描述</label>
+                    <input id="agentDescription" placeholder="描述此智能体的分工与职责">
+                  </div>
+                  <div class="form-group">
+                    <label for="agentPromptPath">系统提示词文件路径</label>
+                    <div class="path-row">
+                      <input id="agentPromptPath" placeholder="例如: testspec/agents/case-writer-agent.md">
+                      <button id="browseAgentPromptPath" type="button" class="secondary">选择</button>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="agentPromptContent">系统提示词内容</label>
+                    <textarea id="agentPromptContent" rows="10" placeholder="查看和编辑该智能体的 Markdown 系统提示词"></textarea>
+                  </div>
+                  <div class="form-grid compact-grid">
+                    <div class="form-group">
+                      <label for="agentModel">模型参数</label>
+                      <input id="agentModel" placeholder="留空使用全局默认">
+                    </div>
+                    <div class="form-group">
+                      <label for="agentPermissionMode">权限模式</label>
+                      <div class="select-wrapper">
+                        <select id="agentPermissionMode">
+                          <option value="">使用全局默认</option>
+                          <option value="acceptEdits">acceptEdits</option>
+                          <option value="auto">auto</option>
+                          <option value="bypassPermissions">bypassPermissions</option>
+                          <option value="default">default</option>
+                          <option value="dontAsk">dontAsk</option>
+                          <option value="plan">plan</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label for="agentEffort">推理强度</label>
+                      <div class="select-wrapper">
+                        <select id="agentEffort">
+                          <option value="">使用全局默认</option>
+                          <option value="low">low</option>
+                          <option value="medium">medium</option>
+                          <option value="high">high</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="agentExtraArgs">附加 CLI 参数</label>
+                    <textarea id="agentExtraArgs" rows="3" placeholder="每行一个参数"></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label for="agentSkills">绑定技能 (多个 Skill ID，逗号或换行分隔)</label>
+                    <textarea id="agentSkills" rows="4" placeholder="例如: api-basic-validation&#10;case-format-review"></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label for="agentImportSkills">导入并绑定技能路径 (多个，逗号或换行分隔)</label>
+                    <textarea id="agentImportSkills" rows="3" placeholder="例如: ./external-skill&#10;./review/SKILL.md"></textarea>
+                  </div>
+                  <div class="section-title section-title-spaced">绑定技能详情</div>
+                  <div id="agentSkillDetails" class="skill-detail-list empty-state">此智能体未绑定专属技能。</div>
+                  <label class="checkbox-row">
+                    <input id="agentMaster" type="checkbox">
+                    <span>设定为主调度智能体 (Master Agent)</span>
+                  </label>
+                  <div class="button-row">
+                    <button type="submit">保存智能体</button>
+                    <button id="setMasterAgent" type="button" class="secondary">设为主调度</button>
+                    <button id="removeAgent" type="button" class="secondary danger">删除智能体</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-panel" data-settings-panel="sessions">
+            <div class="search-row">
+              <input id="search" placeholder="输入关键字搜索历史消息内容...">
+              <button id="searchButton" type="button" class="btn-search">检索会话</button>
+              <button id="refreshSessions" type="button" class="secondary">刷新列表</button>
+            </div>
+            <div id="sessions" class="sessions"></div>
+          </section>
+
+          <section class="settings-panel" data-settings-panel="runs">
+            <div class="section-header">
+              <div class="section-title">执行任务记录 (Runs)</div>
+              <span class="subtitle">记录最近的 Claude 进程运行审计痕迹</span>
+            </div>
+            <div id="runs" class="records"></div>
+            <div class="section-header section-header-spaced">
+              <div class="section-title">原始事件 (Raw Events)</div>
+              <span class="subtitle">点击某条 run 后查看对应 stream-json 投影</span>
+            </div>
+            <pre id="rawEvents" class="code-block"></pre>
+          </section>
+
+          <section class="settings-panel" data-settings-panel="config">
+            <div class="section-header">
+              <div class="section-title">项目运行时配置</div>
+              <span class="subtitle">启动前必须配置工作项目目录；runs 与所有子智能体工作目录都在该目录下生成</span>
+            </div>
+            <form id="configForm" class="form-stack config-form">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="configActiveProject">工作项目 ID *</label>
+                  <input id="configActiveProject" placeholder="default">
+                </div>
+                <div class="form-group">
+                  <label for="configWorkProjectRoot">工作项目目录 *</label>
+                  <input id="configWorkProjectRoot" placeholder=".testspec/workspaces/default">
+                </div>
+                <div class="form-group">
+                  <label for="configAddDirs">附加目录 (逗号或换行分隔)</label>
+                  <textarea id="configAddDirs" rows="3" placeholder=".&#10;docs"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="configDataDir">客户端数据目录</label>
+                  <input id="configDataDir" placeholder=".testspec/data">
+                </div>
+                <div class="form-group">
+                  <label for="configClaudeExecutable">Claude CLI</label>
+                  <input id="configClaudeExecutable" placeholder="claude">
+                </div>
+                <div class="form-group">
+                  <label for="configModel">模型</label>
+                  <input id="configModel" placeholder="可选">
+                </div>
+                <div class="form-group">
+                  <label for="configPermissionMode">权限模式</label>
+                  <div class="select-wrapper">
+                    <select id="configPermissionMode">
+                      <option value="acceptEdits">acceptEdits</option>
+                      <option value="auto">auto</option>
+                      <option value="bypassPermissions">bypassPermissions</option>
+                      <option value="default">default</option>
+                      <option value="dontAsk">dontAsk</option>
+                      <option value="plan">plan</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <button id="saveConfig" type="submit">保存项目配置</button>
+            </form>
+            <div class="section-header section-header-spaced">
+              <div class="section-title">当前生效配置 JSON</div>
+            </div>
+            <pre id="configView" class="code-block"></pre>
+          </section>
+
+          <section class="settings-panel" data-settings-panel="skills">
+            <div class="two-column">
+              <div class="form-section">
+                <div class="section-title">TestSpec 技能编辑 (Skills)</div>
+                <div class="skill-toolbar">
+                  <button id="refreshSkills" type="button" class="secondary">刷新技能列表</button>
+                </div>
+                <div id="skillList" class="skill-list"></div>
+                <form id="skillForm" class="form-stack">
+                  <div class="form-group">
+                    <label for="skillId">技能标识 (Skill ID)</label>
+                    <input id="skillId" placeholder="例如: api-basic-validation">
+                  </div>
+                  <div class="form-group">
+                    <label for="skillContent">技能 Markdown 规格 (SKILL.md)</label>
+                    <textarea id="skillContent" rows="14" placeholder="技能具体实现，包含 YAML Frontmatter 及核心规则说明"></textarea>
+                  </div>
+                  <button type="submit">保存技能文件</button>
+                </form>
+                <form id="skillImportForm" class="form-stack">
+                  <div class="section-title">导入技能</div>
+                  <div class="form-group">
+                    <label for="importSkillPath">技能文件或目录路径</label>
+                    <div class="path-row">
+                      <input id="importSkillPath" placeholder="例如: ./external-skill 或 ./SKILL.md">
+                      <button id="browseImportSkillPath" type="button" class="secondary">选择</button>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="importSkillId">导入后的 Skill ID (可选)</label>
+                    <input id="importSkillId" placeholder="留空自动推断">
+                  </div>
+                  <button type="submit">导入技能到项目</button>
+                </form>
+              </div>
+              <div class="form-section">
+                <div class="section-title">智能体提示词编辑 (Prompts)</div>
+                <form id="promptForm" class="form-stack">
+                  <div class="form-group">
+                    <label for="promptId">提示词标识 (Prompt ID)</label>
+                    <input id="promptId" placeholder="例如: testspec-master">
+                  </div>
+                  <div class="form-group">
+                    <label for="promptContent">提示词 Markdown 详情</label>
+                    <textarea id="promptContent" rows="14" placeholder="智能体角色系统提示词设定"></textarea>
+                  </div>
+                  <button type="submit">保存提示词文件</button>
+                </form>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </aside>
+
+    <aside id="runInspectorDrawer" class="run-inspector" aria-hidden="true" aria-label="运行感知">
+      <div class="run-inspector-header">
+        <div>
+          <div class="run-inspector-title">运行感知</div>
+          <div id="runInspectorMeta" class="run-inspector-subtitle">尚未启动任务</div>
+        </div>
+        <button id="closeRunInspector" type="button" class="secondary compact" aria-label="关闭运行感知">关闭</button>
+      </div>
+      <div class="run-inspector-body">
+        <section class="inspector-card" data-inspector-card>
+          <button class="inspector-card-title inspector-card-toggle" type="button">运行状态</button>
+          <div class="inspector-card-content">
+            <div id="runInspectorStatus" class="inspector-status">等待任务启动</div>
+            <div id="runInspectorStats" class="inspector-stats"></div>
+          </div>
+        </section>
+
+        <section class="inspector-card" data-inspector-card>
+          <button class="inspector-card-title inspector-card-toggle" type="button">Agent 时间线</button>
+          <div class="inspector-card-content">
+            <div id="runInspectorTimeline" class="inspector-timeline empty-state">暂无 agent 活动。</div>
+          </div>
+        </section>
+
+        <section class="inspector-card" data-inspector-card>
+          <button class="inspector-card-title inspector-card-toggle" type="button">文件变更</button>
+          <div class="inspector-card-content">
+            <div id="runInspectorFiles" class="inspector-files empty-state">暂无文件变更。</div>
+            <pre id="runFilePreview" class="inspector-preview">选择文件查看路径与变更摘要。</pre>
+          </div>
+        </section>
+
+        <section class="inspector-card" data-inspector-card>
+          <button class="inspector-card-title inspector-card-toggle" type="button">最近事件</button>
+          <div class="inspector-card-content">
+            <pre id="runInspectorRecentEvents" class="inspector-events">暂无运行事件。</pre>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

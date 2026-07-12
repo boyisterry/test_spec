@@ -42,9 +42,15 @@
   "scripts": {
     "lint": "eslint src/",
     "build": "node build.js",
+    "build:runtime": "node scripts/build/index.mjs --runtime-only --no-clean",
+    "build:web": "node scripts/build/index.mjs --web-only --no-clean",
+    "build:assets": "node scripts/build/index.mjs --assets-only --no-clean --no-verify",
+    "build:verify": "node scripts/build/verify.mjs",
+    "client": "npm run build && node bin/testspec.js client --trust-project",
     "dev": "tsc --watch",
     "dev:cli": "npm run build && node bin/testspec.js",
     "test": "vitest run",
+    "test:client:e2e": "node scripts/run-client-e2e.mjs",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage",
@@ -58,12 +64,13 @@
     "changeset": "changeset"
   },
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=24.0.0"
   },
   "devDependencies": {
     "@changesets/changelog-github": "^0.5.2",
     "@changesets/cli": "^2.27.7",
     "@types/node": "^24.2.0",
+    "@vitest/coverage-v8": "^3.2.4",
     "@vitest/ui": "^3.2.4",
     "eslint": "^9.39.2",
     "typescript": "^5.9.3",
@@ -76,6 +83,7 @@
     "chalk": "^5.5.0",
     "commander": "^14.0.0",
     "cross-spawn": "7.0.6",
+    "electron": "^43.0.0",
     "fast-glob": "^3.3.3",
     "ora": "^8.2.0",
     "yaml": "^2.8.2",
