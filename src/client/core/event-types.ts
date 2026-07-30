@@ -26,8 +26,12 @@ export interface ClientRun {
 export interface ClientMessage {
   id?: number;
   sessionId: string;
+  runId?: string;
   role: GatewayMessageRecord['role'];
   content: string;
+  agentName?: string;
+  parentAgentName?: string;
+  instanceId?: string;
   createdAt: number;
 }
 
@@ -120,8 +124,12 @@ export function toClientMessage(record: GatewayMessageRecord): ClientMessage {
   return {
     id: record.id,
     sessionId: record.sessionId,
+    runId: record.runId,
     role: record.role,
     content: record.content,
+    agentName: record.agentName,
+    parentAgentName: record.parentAgentName,
+    instanceId: record.instanceId,
     createdAt: record.createdAt,
   };
 }

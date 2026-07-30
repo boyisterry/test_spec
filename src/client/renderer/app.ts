@@ -1,9 +1,10 @@
 import { DesktopRuntimeClient } from '../core/desktop-runtime-client.js';
 import { resolveAgentPromptPath } from '../core/agent-prompt.js';
 import { getAgentTemplateViews, getAgentViews } from '../core/config-model.js';
-import { normalizeRuntimeStreamEvent } from '../core/stream-format.js';
+import { normalizeRuntimeStreamEvents, type ClientStreamUpdate } from '../core/stream-format.js';
 import type { ResolvedGatewayConfig } from '../../gateway/config/index.js';
 import type { RuntimeEvent } from '../../gateway/service/index.js';
+import type { GoalSnapshot, OrchestrationGoalRecord } from '../../gateway/orchestration/index.js';
 import type {
   GatewayAgentEventRecord,
   GatewayFileChangeRecord,
@@ -43,6 +44,22 @@ const elements = bindElements([
   'projectNewChat',
   'focusTaskComposer',
   'runInspectorButton',
+  'goalModeButton',
+  'goalDrawer',
+  'closeGoalDrawer',
+  'goalForm',
+  'goalObjective',
+  'goalLeader',
+  'goalList',
+  'goalSummary',
+  'goalSteps',
+  'goalGates',
+  'goalFindings',
+  'startGoal',
+  'pauseGoal',
+  'resumeGoal',
+  'advanceGoal',
+  'cancelGoal',
   'runInspectorDrawer',
   'closeRunInspector',
   'runInspectorMeta',
@@ -103,6 +120,14 @@ const elements = bindElements([
   'configClaudeExecutable',
   'configModel',
   'configPermissionMode',
+  'configEnforceReview',
+  'configReviewerAgent',
+  'configPassPattern',
+  'configRequireFinalReview',
+  'configAutoResume',
+  'configMaxParallelAgents',
+  'configMaxAttemptsPerStep',
+  'configMaxPlanRevisions',
   'configView',
   'refreshSkills',
   'skillList',
@@ -131,6 +156,8 @@ let currentPromptPath = '';
 let currentTeamAgentIds: string[] = [];
 let editingAgentId = '';
 let isCreatingAgent = false;
+let selectedGoalId = '';
+let scheduledGoalRefresh: number | undefined;
 
 const client = new DesktopRuntimeClient();
 
@@ -305,6 +332,34 @@ function runtimeEventAgentName(event: RuntimeEvent): string | undefined {
     event.agent;
 }
 
+function streamAgentName(event: RuntimeEvent, stream: ClientStreamUpdate): string | undefined {
+  if (stream.agentName) {
+    return stream.agentName;
+  }
+  if (stream.kind === 'assistant_message' || stream.kind === 'assistant_delta') {
+    const data = event.event?.eventData;
+    const record = isPlainRecord(data) ? data : {};
+    return stringRecordField(record, 'agentName', 'agent_name', 'agent', 'subagent_type', 'subagentType') ?? event.agent;
+  }
+  return runtimeEventAgentName(event);
+}
+
+function streamBubbleKey(event: RuntimeEvent, stream: ClientStreamUpdate): string {
+  return [
+    event.runId || 'current',
+    streamAgentName(event, stream) || event.agent || 'agent',
+    stream.instanceId || 'default',
+  ].join('::');
+}
+
+function clearRunStreamBubbles(runId: string): void {
+  for (const key of streamBubbles.keys()) {
+    if (key === runId || key.startsWith(`${runId}::`)) {
+      streamBubbles.delete(key);
+    }
+  }
+}
+
 function appendSkillChips(parent: HTMLElement, skillIds: string[], emptyText: string): void {
   const list = document.createElement('span');
   list.className = 'skill-chip-list';
@@ -382,6 +437,9 @@ function visibleTranscriptMessages(messages: GatewayMessageRecord[], runs: Gatew
 function historicalAssistantLabel(message: GatewayMessageRecord, events: GatewayAgentEventRecord[]): string | undefined {
   if (message.role !== 'assistant' && message.role !== 'system') {
     return undefined;
+  }
+  if (message.agentName) {
+    return assistantMessageLabel(message.agentName);
   }
   const match = events
     .filter((event) => event.eventKind === 'message' && event.content === message.content)
@@ -1074,6 +1132,15 @@ function renderAgents(config: ResolvedGatewayConfig): void {
     option.selected = agent.master;
     agentSelect.appendChild(option);
   }
+  const goalLeader = select('goalLeader');
+  goalLeader.textContent = '';
+  for (const agent of getAgentViews(config)) {
+    const option = document.createElement('option');
+    option.value = agent.name;
+    option.textContent = agent.master ? `${agent.name} (主调度)` : agent.name;
+    option.selected = agent.master;
+    goalLeader.appendChild(option);
+  }
   renderAgentConfig(config);
   renderTeamAvailableAgents(config);
   renderTeamConfig(config);
@@ -1512,6 +1579,14 @@ async function refreshConfig(): Promise<void> {
   input('configClaudeExecutable').value = config.claude.executable;
   input('configModel').value = config.claude.defaultArgs.model ?? '';
   select('configPermissionMode').value = config.claude.defaultArgs.permissionMode;
+  input('configEnforceReview').checked = config.orchestration.enforceReview;
+  input('configReviewerAgent').value = config.orchestration.reviewerAgent;
+  input('configPassPattern').value = config.orchestration.passPattern;
+  input('configRequireFinalReview').checked = config.orchestration.requireFinalReview;
+  input('configAutoResume').checked = config.orchestration.autoResume;
+  input('configMaxParallelAgents').value = String(config.orchestration.maxParallelAgents);
+  input('configMaxAttemptsPerStep').value = String(config.orchestration.maxAttemptsPerStep);
+  input('configMaxPlanRevisions').value = String(config.orchestration.maxPlanRevisions);
   input('teamMasterAgent').value = config.masterAgent;
   setElementText('teamMasterAgentName', config.masterAgent);
   input('teamSystemPromptPathInput').value = getCurrentPromptDocumentPath(config);
@@ -1582,7 +1657,119 @@ async function loadSession(sessionId: string): Promise<void> {
   closeSettings();
 }
 
+function openGoalDrawer(): void {
+  elements.goalDrawer.classList.add('open');
+  elements.goalDrawer.setAttribute('aria-hidden', 'false');
+  refreshGoals().catch(displayError);
+}
+
+function closeGoalDrawer(): void {
+  elements.goalDrawer.classList.remove('open');
+  elements.goalDrawer.setAttribute('aria-hidden', 'true');
+}
+
+function scheduleGoalRefresh(goalId?: string): void {
+  if (goalId) selectedGoalId = goalId;
+  if (scheduledGoalRefresh !== undefined) return;
+  scheduledGoalRefresh = window.setTimeout(() => {
+    scheduledGoalRefresh = undefined;
+    refreshGoals().catch(displayError);
+  }, 120);
+}
+
+async function refreshGoals(): Promise<void> {
+  const goals = await client.listGoals();
+  if (selectedGoalId && !goals.some((goal) => goal.id === selectedGoalId)) selectedGoalId = '';
+  if (!selectedGoalId && goals.length > 0) selectedGoalId = goals[0].id;
+  renderGoalList(goals);
+  if (selectedGoalId) renderGoalSnapshot(await client.getGoalSnapshot(selectedGoalId));
+  else renderEmptyGoalDetail();
+}
+
+function renderGoalList(goals: OrchestrationGoalRecord[]): void {
+  elements.goalList.textContent = '';
+  if (goals.length === 0) {
+    elements.goalList.className = 'goal-list empty-state';
+    elements.goalList.textContent = '暂无目标。';
+    return;
+  }
+  elements.goalList.className = 'goal-list';
+  for (const goal of goals) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = `goal-list-row${goal.id === selectedGoalId ? ' active' : ''}`;
+    appendTextNode(row, 'goal-record-title', truncateText(goal.objective, 70));
+    appendTextNode(row, 'goal-list-meta', `${translateStatus(goal.status)} · ${goal.phase} · r${goal.planRevision}`);
+    row.addEventListener('click', () => {
+      selectedGoalId = goal.id;
+      refreshGoals().catch(displayError);
+    });
+    elements.goalList.appendChild(row);
+  }
+}
+
+function renderGoalSnapshot(snapshot: GoalSnapshot): void {
+  const { goal } = snapshot;
+  elements.goalSummary.textContent = '';
+  elements.goalSummary.className = 'goal-summary';
+  appendTextNode(elements.goalSummary, 'goal-summary-title', goal.objective);
+  appendTextNode(elements.goalSummary, 'goal-summary-meta',
+    `${translateStatus(goal.status)} · 阶段 ${goal.phase} · 计划 r${goal.planRevision} · 循环 ${goal.loopCount}/${goal.maxLoops}`);
+  appendTextNode(elements.goalSummary, 'goal-summary-meta', `Leader: ${goal.leaderAgent} · ${goal.id}`);
+  renderGoalRecords(elements.goalSteps, snapshot.steps.map((step) => ({
+    title: `${step.id} · ${step.agent}`,
+    meta: `${translateStatus(step.status)} · ${step.phase} · 尝试 ${snapshot.attempts.filter((attempt) => attempt.stepId === step.id).length} · ${step.objective}`,
+  })), '暂无步骤。');
+  renderGoalRecords(elements.goalGates, snapshot.gates.map((gate) => ({
+    title: `${gate.gate} · ${gate.decision.toUpperCase()}`,
+    meta: `${gate.reviewerAgent ?? '系统'} · r${gate.planRevision} · ${gate.reason ?? '无说明'}`,
+  })), '暂无门禁。');
+  renderGoalRecords(elements.goalFindings, snapshot.findings.map((finding) => ({
+    title: `${finding.severity.toUpperCase()} · ${finding.title}`,
+    meta: `${finding.status} · ${finding.sourceAgent}${finding.targetStepId ? ` → ${finding.targetStepId}` : ''} · ${finding.details}`,
+  })), '暂无 finding。');
+  const terminal = ['completed', 'cancelled'].includes(goal.status);
+  (elements.startGoal as HTMLButtonElement).disabled = goal.status !== 'draft';
+  (elements.pauseGoal as HTMLButtonElement).disabled = !['planning', 'running', 'reworking', 'final_review'].includes(goal.status);
+  (elements.resumeGoal as HTMLButtonElement).disabled = !['paused', 'blocked', 'failed'].includes(goal.status);
+  (elements.advanceGoal as HTMLButtonElement).disabled = terminal || ['paused', 'waiting_input', 'blocked'].includes(goal.status);
+  (elements.cancelGoal as HTMLButtonElement).disabled = terminal;
+}
+
+function renderGoalRecords(container: HTMLElement, records: Array<{ title: string; meta: string }>, empty: string): void {
+  container.textContent = '';
+  if (records.length === 0) {
+    container.className = 'goal-records empty-state';
+    container.textContent = empty;
+    return;
+  }
+  container.className = 'goal-records';
+  for (const record of records) {
+    const row = document.createElement('div');
+    row.className = 'goal-record-row';
+    appendTextNode(row, 'goal-record-title', record.title);
+    appendTextNode(row, 'goal-record-meta', record.meta);
+    container.appendChild(row);
+  }
+}
+
+function renderEmptyGoalDetail(): void {
+  elements.goalSummary.className = 'goal-summary empty-state';
+  elements.goalSummary.textContent = '选择目标查看状态。';
+  renderGoalRecords(elements.goalSteps, [], '暂无步骤。');
+  renderGoalRecords(elements.goalGates, [], '暂无门禁。');
+  renderGoalRecords(elements.goalFindings, [], '暂无 finding。');
+  for (const id of ['startGoal', 'pauseGoal', 'resumeGoal', 'advanceGoal', 'cancelGoal']) {
+    (elements[id] as HTMLButtonElement).disabled = true;
+  }
+}
+
 function handleRuntimeEvent(event: RuntimeEvent): void {
+  if (event.orchestrationEvent) {
+    scheduleGoalRefresh(event.goalId);
+    if (event.type === 'goal.created' || event.type === 'step.started' || event.type.startsWith('gate.')) openGoalDrawer();
+    return;
+  }
   if (event.type === 'run.queued') {
     input('sessionId').value = event.sessionId || input('sessionId').value;
     selectedInspectorRunId = event.runId || selectedInspectorRunId;
@@ -1598,17 +1785,6 @@ function handleRuntimeEvent(event: RuntimeEvent): void {
     return;
   }
 
-  if (event.type === 'stream.event' && event.runId && event.event) {
-    const stream = normalizeRuntimeStreamEvent(event);
-    if (stream?.kind === 'assistant_message' && stream.text) {
-      appendMessage('assistant', stream.text, {
-        label: assistantMessageLabel(runtimeEventAgentName(event)),
-      });
-      scheduleRunInspectorRender();
-      return;
-    }
-  }
-
   if (event.type === 'run.file_changes') {
     selectedInspectorRunId = event.runId || selectedInspectorRunId;
     scheduleRunInspectorRender();
@@ -1622,7 +1798,7 @@ function handleRuntimeEvent(event: RuntimeEvent): void {
     event.type === 'run.conflict'
   ) {
     if (event.runId) {
-      streamBubbles.delete(event.runId);
+      clearRunStreamBubbles(event.runId);
     }
     setStatus(event.status || 'finished', event.type === 'run.failed' || event.type === 'run.conflict' ? 'error' : 'ready');
     selectedInspectorRunId = event.runId || selectedInspectorRunId;
@@ -1652,46 +1828,39 @@ function handleRuntimeEvent(event: RuntimeEvent): void {
     return;
   }
 
-  const stream = normalizeRuntimeStreamEvent(event);
-  if (!stream) {
+  const streams = normalizeRuntimeStreamEvents(event);
+  if (streams.length === 0) {
     return;
   }
 
-  if (stream.kind === 'assistant_delta' && stream.text) {
-    const runId = event.runId || 'current';
-    const label = assistantMessageLabel(runtimeEventAgentName(event));
-    let bubble = streamBubbles.get(runId);
-    if (!bubble) {
-      bubble = appendMessage('assistant', '', { label });
-      streamBubbles.set(runId, bubble);
-    } else {
-      updateMessageLabel(bubble, label);
+  for (const stream of streams) {
+    const key = streamBubbleKey(event, stream);
+    const label = assistantMessageLabel(streamAgentName(event, stream));
+    if (stream.kind === 'assistant_delta' && stream.text) {
+      let bubble = streamBubbles.get(key);
+      if (!bubble) {
+        bubble = appendMessage('assistant', '', { label });
+        streamBubbles.set(key, bubble);
+      } else {
+        updateMessageLabel(bubble, label);
+      }
+      bubble.textContent += stream.text;
+      elements.transcript.scrollTop = elements.transcript.scrollHeight;
+    } else if (stream.kind === 'assistant_message' && stream.text) {
+      const bubble = streamBubbles.get(key);
+      if (bubble) {
+        updateMessageLabel(bubble, label);
+        bubble.textContent = stream.text;
+        streamBubbles.delete(key);
+      } else {
+        appendMessage('assistant', stream.text, { label });
+      }
+    } else if (stream.kind === 'tool_call') {
+      const agentLabel = stream.agentName ? ` · ${stream.agentName}` : '';
+      appendEventLine(`[工具调用${agentLabel}] ${stream.title ?? '未知工具'}`);
     }
-    bubble.textContent += stream.text;
-    elements.transcript.scrollTop = elements.transcript.scrollHeight;
-    scheduleRunInspectorRender();
-    return;
   }
-
-  if (stream.kind === 'assistant_message' && stream.text) {
-    const runId = event.runId || 'current';
-    const label = assistantMessageLabel(runtimeEventAgentName(event));
-    const bubble = streamBubbles.get(runId);
-    if (bubble) {
-      updateMessageLabel(bubble, label);
-      bubble.textContent = stream.text;
-      streamBubbles.delete(runId);
-    } else {
-      appendMessage('assistant', stream.text, { label });
-    }
-    scheduleRunInspectorRender();
-    return;
-  }
-
-  if (stream.kind === 'tool_call') {
-    appendEventLine(`[工具调用] ${stream.title ?? '未知工具'}`);
-    scheduleRunInspectorRender();
-  }
+  scheduleRunInspectorRender();
 }
 
 function activateView(view: string): void {
@@ -1718,6 +1887,7 @@ async function boot(options: { silent?: boolean } = {}): Promise<void> {
     await refreshConfig();
     await refreshSkills();
     await refreshSessions();
+    await refreshGoals();
     if (appInfo.needsSetup) {
       setStatus('needs setup', 'error');
       activateView('setup');
@@ -1770,6 +1940,34 @@ elements.runInspectorButton.addEventListener('click', () => {
   toggleRunInspector().catch(displayError);
 });
 elements.closeRunInspector.addEventListener('click', closeRunInspector);
+elements.goalModeButton.addEventListener('click', openGoalDrawer);
+elements.closeGoalDrawer.addEventListener('click', closeGoalDrawer);
+
+elements.goalForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const objective = textarea('goalObjective').value.trim();
+  if (!objective) return;
+  try {
+    const goal = await client.createGoal({ objective, leaderAgent: select('goalLeader').value || undefined });
+    selectedGoalId = goal.id;
+    textarea('goalObjective').value = '';
+    await refreshGoals();
+  } catch (error) {
+    displayError(error);
+  }
+});
+
+async function applySelectedGoalAction(action: (goalId: string) => Promise<OrchestrationGoalRecord>): Promise<void> {
+  if (!selectedGoalId) return;
+  await action(selectedGoalId);
+  await refreshGoals();
+}
+
+elements.startGoal.addEventListener('click', () => applySelectedGoalAction((goalId) => client.startGoal(goalId)).catch(displayError));
+elements.pauseGoal.addEventListener('click', () => applySelectedGoalAction((goalId) => client.pauseGoal(goalId)).catch(displayError));
+elements.resumeGoal.addEventListener('click', () => applySelectedGoalAction((goalId) => client.resumeGoal(goalId)).catch(displayError));
+elements.advanceGoal.addEventListener('click', () => applySelectedGoalAction((goalId) => client.advanceGoal(goalId)).catch(displayError));
+elements.cancelGoal.addEventListener('click', () => applySelectedGoalAction((goalId) => client.cancelGoal(goalId)).catch(displayError));
 
 elements.projectNewChat.addEventListener('click', startNewChat);
 elements.focusTaskComposer.addEventListener('click', () => {
@@ -2065,6 +2263,16 @@ elements.configForm.addEventListener('submit', async (event) => {
           model: input('configModel').value.trim() || undefined,
           permissionMode,
         },
+      },
+      orchestration: {
+        enforceReview: input('configEnforceReview').checked,
+        reviewerAgent: input('configReviewerAgent').value.trim() || 'case-review-agent',
+        passPattern: input('configPassPattern').value.trim() || '\\bPASS\\b',
+        requireFinalReview: input('configRequireFinalReview').checked,
+        autoResume: input('configAutoResume').checked,
+        maxParallelAgents: Number(input('configMaxParallelAgents').value) || 3,
+        maxAttemptsPerStep: Number(input('configMaxAttemptsPerStep').value) || 3,
+        maxPlanRevisions: Number(input('configMaxPlanRevisions').value) || 20,
       },
       activeProject,
       workProjects: {

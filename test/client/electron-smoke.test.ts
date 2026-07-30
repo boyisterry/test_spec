@@ -89,6 +89,8 @@ describe.skipIf(process.env.TESTSPEC_RUN_ELECTRON_SMOKE !== '1')('Electron deskt
         hasProjectList: boolean;
         hasSettingsButton: boolean;
         hasRunInspectorButton: boolean;
+        hasGoalModeButton: boolean;
+        hasGoalDrawer: boolean;
         runInspectorOpen: boolean;
         inspectorCardCount: number;
         inspectorCardToggleCount: number;
@@ -104,6 +106,8 @@ describe.skipIf(process.env.TESTSPEC_RUN_ELECTRON_SMOKE !== '1')('Electron deskt
         hasProjectList: true,
         hasSettingsButton: true,
         hasRunInspectorButton: true,
+        hasGoalModeButton: true,
+        hasGoalDrawer: true,
         runInspectorOpen: false,
         timedOut: false,
       }));

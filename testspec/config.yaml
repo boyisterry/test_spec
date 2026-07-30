@@ -40,6 +40,11 @@ gateway:
     addDirs:
       - /Users/li_air/tmp/pj2
 
+  orchestration:
+    enforceReview: true
+    reviewerAgent: case-review-agent
+    passPattern: "\\bPASS\\b"
+
   masterAgent: testspec-leader
 
   agentTemplates:

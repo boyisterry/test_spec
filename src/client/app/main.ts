@@ -87,6 +87,14 @@ function registerIpc(host: ClientRuntimeHost): void {
   electron.ipcMain.handle('testspec:listRawEvents', (_event, params) => host.listRawEvents(record(params)));
   electron.ipcMain.handle('testspec:listRunFileChanges', (_event, runId) => host.listRunFileChanges(String(runId ?? '')));
   electron.ipcMain.handle('testspec:readFilePreview', (_event, filePath) => host.readFilePreview(String(filePath ?? '')));
+  electron.ipcMain.handle('testspec:listGoals', () => host.listGoals());
+  electron.ipcMain.handle('testspec:getGoalSnapshot', (_event, goalId) => host.getGoalSnapshot(String(goalId ?? '')));
+  electron.ipcMain.handle('testspec:createGoal', (_event, params) => host.createGoal(record(params)));
+  electron.ipcMain.handle('testspec:startGoal', (_event, goalId) => host.startGoal(String(goalId ?? '')));
+  electron.ipcMain.handle('testspec:pauseGoal', (_event, goalId) => host.pauseGoal(String(goalId ?? '')));
+  electron.ipcMain.handle('testspec:resumeGoal', (_event, goalId) => host.resumeGoal(String(goalId ?? '')));
+  electron.ipcMain.handle('testspec:cancelGoal', (_event, goalId) => host.cancelGoal(String(goalId ?? '')));
+  electron.ipcMain.handle('testspec:advanceGoal', (_event, goalId) => host.advanceGoal(String(goalId ?? '')));
   electron.ipcMain.handle('testspec:selectDirectory', async () => {
     const result = await electron.dialog.showOpenDialog({
       properties: ['openDirectory', 'createDirectory'],
@@ -139,6 +147,14 @@ function unregisterIpc(): void {
     'testspec:listRawEvents',
     'testspec:listRunFileChanges',
     'testspec:readFilePreview',
+    'testspec:listGoals',
+    'testspec:getGoalSnapshot',
+    'testspec:createGoal',
+    'testspec:startGoal',
+    'testspec:pauseGoal',
+    'testspec:resumeGoal',
+    'testspec:cancelGoal',
+    'testspec:advanceGoal',
     'testspec:selectDirectory',
     'testspec:selectFile',
   ]) {
@@ -162,17 +178,23 @@ async function maybeRunSmokeCheck(window: InstanceType<typeof electron.BrowserWi
         const hasProjectList = Boolean(document.getElementById('projectList'));
         const hasSettingsButton = Boolean(document.getElementById('settingsButton'));
         const hasRunInspectorButton = Boolean(document.getElementById('runInspectorButton'));
+        const hasGoalModeButton = Boolean(document.getElementById('goalModeButton'));
+        const hasGoalDrawer = Boolean(document.getElementById('goalDrawer'));
         const runInspectorOpen = document.getElementById('runInspectorDrawer')?.classList.contains('open') === true;
         const inspectorCardCount = document.querySelectorAll('[data-inspector-card]').length;
         const inspectorCardToggleCount = document.querySelectorAll('[data-inspector-card] .inspector-card-toggle').length;
         const hasBridge = typeof window.testspec === 'object'
           && typeof window.testspec.sendMessage === 'function'
-          && typeof window.testspec.updateConfig === 'function';
+          && typeof window.testspec.updateConfig === 'function'
+          && typeof window.testspec.createGoal === 'function'
+          && typeof window.testspec.getGoalSnapshot === 'function';
         const settledPanel = projectRowCount > 0 ? activePanel === 'chat' : activePanel === 'setup';
         const ready = hasBridge &&
           hasProjectList &&
           hasSettingsButton &&
           hasRunInspectorButton &&
+          hasGoalModeButton &&
+          hasGoalDrawer &&
           statusText.length > 0 &&
           statusText !== '连接中...' &&
           settledPanel;
@@ -186,6 +208,8 @@ async function maybeRunSmokeCheck(window: InstanceType<typeof electron.BrowserWi
             hasProjectList,
             hasSettingsButton,
             hasRunInspectorButton,
+            hasGoalModeButton,
+            hasGoalDrawer,
             runInspectorOpen,
             inspectorCardCount,
             inspectorCardToggleCount,
@@ -217,6 +241,8 @@ async function maybeRunSmokeCheck(window: InstanceType<typeof electron.BrowserWi
     !result.hasProjectList ||
     !result.hasSettingsButton ||
     !result.hasRunInspectorButton ||
+    !result.hasGoalModeButton ||
+    !result.hasGoalDrawer ||
     (result.activePanel === 'setup' && !result.hasSetupCopy)
   ) {
     throw new Error(`Client smoke check failed: ${JSON.stringify(result)}`);

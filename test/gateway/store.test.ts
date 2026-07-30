@@ -31,8 +31,10 @@ describe('GatewaySqliteStore', () => {
       store.markRunStarted('run-1', 123, now + 1);
       store.insertMessage({
         sessionId: 'session-1',
+        runId: 'run-1',
         role: 'user',
         content: '登录失败',
+        agentName: 'testspec-master',
         createdAt: now,
       });
       const rawEventId = store.insertRawEvent({
@@ -98,7 +100,13 @@ describe('GatewaySqliteStore', () => {
       expect(store.listRuns('session-1')).toEqual([
         expect.objectContaining({ id: 'run-1' }),
       ]);
-      expect(store.listMessages('session-1')).toHaveLength(1);
+      expect(store.listMessages('session-1')).toEqual([
+        expect.objectContaining({
+          runId: 'run-1',
+          agentName: 'testspec-master',
+          role: 'user',
+        }),
+      ]);
       expect(store.listRawEvents({ runId: 'run-1' })).toEqual([
         expect.objectContaining({
           eventType: 'tool_use',

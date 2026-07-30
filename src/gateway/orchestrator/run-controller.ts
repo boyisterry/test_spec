@@ -8,7 +8,7 @@ import { createRunFilePaths, writeRunMetadata } from '../runtime/index.js';
 import { ClaudeCliRunner, type ClaudeRunnerStreamEvent } from '../runner/index.js';
 import { assertNodeSqliteAvailable } from '../store/sqlite-capability.js';
 import type { GatewaySqliteStore } from '../store/sqlite-store.js';
-import type { GatewayFileChangeRecord } from '../store/types.js';
+import type { GatewayAgentEventRecord, GatewayFileChangeRecord } from '../store/types.js';
 import { ProjectTrustRegistry } from '../trust/index.js';
 import { acquireGatewaySessionLock, type GatewaySessionLock } from './session-lock.js';
 
@@ -25,6 +25,7 @@ export interface GatewayRunControllerRequest {
   runId?: string;
   sessionId?: string;
   agent?: string;
+  jsonSchema?: Record<string, unknown>;
   trustProject?: boolean;
   isCancelled?: (runId: string) => boolean;
   onStarted?: (started: { runId: string; sessionId: string; agent: string; processId?: number; startedAt: number }) => void;
@@ -107,8 +108,10 @@ export class GatewayRunController {
       });
       store.insertMessage({
         sessionId,
+        runId,
         role: 'user',
         content: request.prompt,
+        agentName: agent,
         createdAt: now,
       });
 
@@ -153,7 +156,7 @@ export class GatewayRunController {
       });
       fileTracker.start();
 
-      const result = await this.runner.run({
+      const runnerResult = await this.runner.run({
         executable: config.claude.executable,
         sessionId,
         resumeSession: shouldResumeSession,
@@ -171,6 +174,7 @@ export class GatewayRunController {
         permissionMode: agentArgs.permissionMode ?? config.claude.defaultArgs.permissionMode,
         model: agentArgs.model ?? config.claude.defaultArgs.model,
         effort: agentArgs.effort ?? config.claude.defaultArgs.effort,
+        jsonSchema: request.jsonSchema,
         extraArgs: [...config.claude.extraArgs, ...(agentArgs.extraArgs ?? [])],
         store,
         runFiles,
@@ -184,16 +188,40 @@ export class GatewayRunController {
         onEvent: request.onEvent,
       });
 
-      const status = result.status;
+      let status = runnerResult.status;
+      let error = runnerResult.error;
+      if (status === 'completed' && agent === config.masterAgent && config.orchestration.enforceReview) {
+        const contractError = validateOrchestrationReviewContract(
+          store.listAgentEvents(runId),
+          agent,
+          config.orchestration.reviewerAgent,
+          config.orchestration.passPattern
+        );
+        if (contractError) {
+          status = 'failed';
+          error = contractError;
+          store.markRunFinished(runId, 'failed', contractError);
+          store.insertAgentEvent({
+            runId,
+            sessionId,
+            agentName: agent,
+            eventKind: 'failed',
+            title: 'Orchestration review contract failed',
+            content: contractError,
+            status: 'failed',
+            createdAt: Date.now(),
+          });
+        }
+      }
       store.updateSessionStatus(sessionId, status);
       return {
         sessionId,
         runId,
         agent,
         status,
-        exitCode: result.exitCode,
-        signal: result.signal,
-        error: result.error,
+        exitCode: runnerResult.exitCode,
+        signal: runnerResult.signal,
+        error,
         config,
       };
     } catch (error) {
@@ -212,4 +240,59 @@ export class GatewayRunController {
   async cancelRun(runId: string): Promise<boolean> {
     return this.runner.cancel(runId);
   }
+}
+
+function validateOrchestrationReviewContract(
+  events: GatewayAgentEventRecord[],
+  masterAgent: string,
+  reviewerAgent: string,
+  passPattern: string
+): string | undefined {
+  const delegated = events.filter((event) => event.agentName !== masterAgent && event.instanceId);
+  if (delegated.length === 0) {
+    return undefined;
+  }
+
+  const terminalKinds = new Set(['completed', 'failed', 'cancelled']);
+  const latestByInstance = new Map<string, GatewayAgentEventRecord>();
+  for (const event of delegated) {
+    latestByInstance.set(`${event.agentName}::${event.instanceId}`, event);
+  }
+  const unfinished = [...latestByInstance.values()].filter((event) => !terminalKinds.has(event.eventKind));
+  if (unfinished.length > 0) {
+    return `Orchestration incomplete: ${unfinished.length} delegated agent instance(s) are not terminal.`;
+  }
+  const unsuccessful = [...latestByInstance.values()].filter((event) => event.eventKind !== 'completed');
+  if (unsuccessful.length > 0) {
+    return `Orchestration incomplete: ${unsuccessful.length} delegated agent instance(s) failed or were cancelled.`;
+  }
+
+  let pattern: RegExp;
+  try {
+    pattern = new RegExp(passPattern, 'i');
+  } catch {
+    return `Invalid orchestration.passPattern: ${passPattern}`;
+  }
+  const lastProfessionalEventIndex = findLastMatchingIndex(events, (event) =>
+    event.agentName !== masterAgent && event.agentName !== reviewerAgent
+  );
+  const finalPassIndex = findLastMatchingIndex(events, (event) =>
+    event.agentName === reviewerAgent && event.eventKind === 'message' && pattern.test(event.content ?? '')
+  );
+  if (finalPassIndex < 0) {
+    return `Orchestration review contract failed: ${reviewerAgent} did not return an explicit PASS.`;
+  }
+  if (finalPassIndex < lastProfessionalEventIndex) {
+    return `Orchestration review contract failed: ${reviewerAgent} must PASS after the final professional agent output.`;
+  }
+  return undefined;
+}
+
+function findLastMatchingIndex<T>(items: T[], predicate: (item: T) => boolean): number {
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    if (predicate(items[index])) {
+      return index;
+    }
+  }
+  return -1;
 }

@@ -146,6 +146,55 @@ describe('StreamReducer', () => {
     }
   });
 
+  it('keeps interleaved assistant deltas isolated by agent instance', () => {
+    const { tempDir, store, now } = createStoreFixture();
+
+    try {
+      const reducer = new StreamReducer({
+        store,
+        sessionId: 'session-1',
+        runId: 'run-1',
+        masterAgent: 'testspec-master',
+      });
+
+      reducer.handleEvent({
+        type: 'assistant_delta',
+        subagent_type: 'case-writer-agent',
+        parent_tool_use_id: 'call-writer',
+        delta: { text: 'writer ' },
+      }, undefined, now);
+      reducer.handleEvent({
+        type: 'assistant_delta',
+        subagent_type: 'case-review-agent',
+        parent_tool_use_id: 'call-reviewer',
+        delta: { text: 'reviewer ' },
+      }, undefined, now + 1);
+      reducer.handleEvent({
+        type: 'assistant_delta',
+        subagent_type: 'case-writer-agent',
+        parent_tool_use_id: 'call-writer',
+        delta: { text: 'done' },
+      }, undefined, now + 2);
+      reducer.flushAssistant(now + 3);
+
+      expect(store.listMessages('session-1')).toEqual([
+        expect.objectContaining({
+          content: 'writer done',
+          agentName: 'case-writer-agent',
+          instanceId: 'call-writer',
+        }),
+        expect.objectContaining({
+          content: 'reviewer ',
+          agentName: 'case-review-agent',
+          instanceId: 'call-reviewer',
+        }),
+      ]);
+    } finally {
+      store.close();
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it('skips the initial user echo when the prompt was already persisted', () => {
     const { tempDir, store, now } = createStoreFixture();
 

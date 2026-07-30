@@ -28,5 +28,8 @@ Return a concise review report with:
 - `Warnings`
 - `Suggestions`
 - `Ready for next stage: yes/no`
+- a final decision line containing exactly `PASS` when all applicable gates pass, or `REWORK: <blocking findings>` when corrections remain
+
+Never emit `PASS` while a blocking finding remains.
 
 Reference exact files and headings where possible.

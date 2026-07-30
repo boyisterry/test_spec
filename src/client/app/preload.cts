@@ -96,6 +96,30 @@ const bridge: DesktopBridge = {
   readFilePreview(filePath) {
     return ipcRenderer.invoke('testspec:readFilePreview', filePath);
   },
+  listGoals() {
+    return ipcRenderer.invoke('testspec:listGoals');
+  },
+  getGoalSnapshot(goalId) {
+    return ipcRenderer.invoke('testspec:getGoalSnapshot', goalId);
+  },
+  createGoal(input) {
+    return ipcRenderer.invoke('testspec:createGoal', input);
+  },
+  startGoal(goalId) {
+    return ipcRenderer.invoke('testspec:startGoal', goalId);
+  },
+  pauseGoal(goalId) {
+    return ipcRenderer.invoke('testspec:pauseGoal', goalId);
+  },
+  resumeGoal(goalId) {
+    return ipcRenderer.invoke('testspec:resumeGoal', goalId);
+  },
+  cancelGoal(goalId) {
+    return ipcRenderer.invoke('testspec:cancelGoal', goalId);
+  },
+  advanceGoal(goalId) {
+    return ipcRenderer.invoke('testspec:advanceGoal', goalId);
+  },
   selectDirectory(): Promise<string | null> {
     return ipcRenderer.invoke('testspec:selectDirectory') as Promise<string | null>;
   },

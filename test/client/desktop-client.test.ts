@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ClientRuntimeHost } from '../../src/client/app/runtime-host.js';
 import type { ResolvedGatewayConfig } from '../../src/gateway/config/index.js';
+import type { RuntimeEvent } from '../../src/gateway/service/index.js';
 
 function makeProject(): string {
   const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'testspec-desktop-client-'));
@@ -73,6 +74,77 @@ describe('desktop client runtime host', () => {
       host.close();
     }
   });
+
+  it('keeps an active run subscribed and cancellable when agent configuration changes', async () => {
+    const projectRoot = makeProject();
+    roots.push(projectRoot);
+    const fakeClaude = path.join(projectRoot, 'slow-claude.mjs');
+    fs.writeFileSync(fakeClaude, '#!/usr/bin/env node\nsetInterval(() => {}, 1000);\n');
+    fs.chmodSync(fakeClaude, 0o755);
+    const host = new ClientRuntimeHost(projectRoot, true);
+
+    try {
+      host.updateConfig({
+        activeProject: 'client-local',
+        workProjects: {
+          'client-local': {
+            rootDir: '.testspec/workspaces/client-local',
+            addDirs: ['.'],
+          },
+        },
+        claude: {
+          executable: fakeClaude,
+        },
+      });
+      const terminalEvent = new Promise<RuntimeEvent>((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Timed out waiting for cancelled run')), 5000);
+        const unsubscribe = host.on('event', (event) => {
+          if (event.type === 'run.cancelled') {
+            clearTimeout(timeout);
+            unsubscribe();
+            resolve(event);
+          }
+        });
+      });
+
+      const handle = host.sendMessage({ prompt: 'long task' });
+      host.updateAgent({
+        agentName: 'testspec-master',
+        description: 'Updated master',
+        prompt: 'Coordinate the team.',
+        skills: [],
+      });
+
+      await expect(host.cancelRun(handle.runId)).resolves.toEqual({ cancelled: true });
+      await expect(terminalEvent).resolves.toEqual(expect.objectContaining({
+        type: 'run.cancelled',
+        runId: handle.runId,
+      }));
+    } finally {
+      host.close();
+    }
+  });
+
+  it('creates and queries persisted orchestration goals through the desktop host', async () => {
+    const projectRoot = makeProject();
+    roots.push(projectRoot);
+    const host = new ClientRuntimeHost(projectRoot, true);
+    try {
+      host.updateConfig({
+        activeProject: 'goal-local',
+        workProjects: { 'goal-local': { rootDir: '.testspec/workspaces/goal-local', addDirs: ['.'] } },
+      });
+      const goal = await host.createGoal({ objective: 'Complete a reviewed test workflow.' });
+      expect(host.listGoals()).toEqual([expect.objectContaining({ id: goal.id, status: 'draft' })]);
+      expect(host.getGoalSnapshot(goal.id)).toEqual(expect.objectContaining({
+        goal: expect.objectContaining({ objective: 'Complete a reviewed test workflow.' }),
+        steps: [], gates: [], findings: [],
+      }));
+      await expect(host.cancelGoal(goal.id)).resolves.toEqual(expect.objectContaining({ status: 'cancelled' }));
+    } finally {
+      host.close();
+    }
+  });
 });
 
 describe('desktop client source contracts', () => {
@@ -88,6 +160,8 @@ describe('desktop client source contracts', () => {
     expect(main).toContain('testspec:readFilePreview');
     expect(main).toContain('testspec:updateSessionTitle');
     expect(main).toContain('testspec:deleteSession');
+    expect(main).toContain('testspec:createGoal');
+    expect(main).toContain('testspec:getGoalSnapshot');
     expect(main).not.toContain('testspec:call');
     expect(main).not.toContain('loadURL');
     expect(main).not.toContain('startGatewayServer');
@@ -107,6 +181,8 @@ describe('desktop client source contracts', () => {
     expect(html).toContain('settingsDrawer');
     expect(html).toContain('runInspectorButton');
     expect(html).toContain('runInspectorDrawer');
+    expect(html).toContain('goalModeButton');
+    expect(html).toContain('goalDrawer');
     expect(html).toContain('data-inspector-card');
     expect(html).toContain('inspector-card-toggle');
     expect(html).toContain('inspector-card-content');
@@ -137,6 +213,9 @@ describe('desktop client source contracts', () => {
     expect(html).toContain('agentPermissionMode');
     expect(html).toContain('agentEffort');
     expect(html).toContain('agentExtraArgs');
+    expect(html).toContain('configEnforceReview');
+    expect(html).toContain('configReviewerAgent');
+    expect(html).toContain('configPassPattern');
     expect(renderer).toContain('renderAgentSkillDetails');
     expect(renderer).toContain('assistantMessageLabel');
     expect(renderer).toContain('historicalAssistantLabel');
@@ -158,6 +237,8 @@ describe('desktop client source contracts', () => {
     expect(renderer).toContain('openSettings');
     expect(renderer).toContain('openRunInspector');
     expect(renderer).toContain('renderRunInspector');
+    expect(renderer).toContain('renderGoalSnapshot');
+    expect(renderer).toContain('client.createGoal');
     expect(renderer).toContain('setRawEvents');
     expect(renderer).toContain('renderInspectorAgentSummaries(agentSummaries)');
     expect(renderer).toContain("document.querySelectorAll<HTMLElement>('[data-inspector-card]')");

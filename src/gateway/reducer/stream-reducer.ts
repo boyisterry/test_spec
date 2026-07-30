@@ -22,6 +22,14 @@ interface AgentTaskContext {
   title?: string;
 }
 
+interface AssistantBufferState {
+  content: string;
+  agentName: string;
+  parentAgentName?: string;
+  instanceId?: string;
+  rawEventId?: number;
+}
+
 export class StreamReducer {
   private readonly store: StreamReducerStore;
   private readonly sessionId: string;
@@ -31,12 +39,8 @@ export class StreamReducer {
   private readonly persistMessages: boolean;
   private readonly agentTasks = new Map<string, AgentTaskContext>();
   private readonly finishedAgentInstances = new Set<string>();
+  private readonly assistantBuffers = new Map<string, AssistantBufferState>();
   private skippedInitialUserEcho = false;
-  private assistantBuffer = '';
-  private assistantBufferAgentName?: string;
-  private assistantBufferParentAgentName?: string;
-  private assistantBufferInstanceId?: string;
-  private assistantBufferRawEventId?: number;
 
   constructor(options: StreamReducerOptions) {
     this.store = options.store;
@@ -104,22 +108,28 @@ export class StreamReducer {
     }
 
     if (type === 'assistant_delta' || type === 'content_block_delta' || type === 'text_delta') {
-      this.assistantBuffer += extractText(event);
-      this.assistantBufferAgentName = agentName;
-      this.assistantBufferParentAgentName = parentAgentName;
-      this.assistantBufferInstanceId = instanceId;
-      this.assistantBufferRawEventId = rawEventId;
+      const key = this.assistantBufferKey(agentName, instanceId);
+      const buffer = this.assistantBuffers.get(key) ?? {
+        content: '',
+        agentName,
+        parentAgentName,
+        instanceId,
+      };
+      buffer.content += extractText(event);
+      buffer.rawEventId = rawEventId;
+      this.assistantBuffers.set(key, buffer);
       return;
     }
 
     if (type === 'assistant' || type === 'message') {
       const content = extractText(event);
       if (content) {
-        const bufferedAgentName = this.assistantBufferAgentName ?? agentName;
-        const bufferedParentAgentName = this.assistantBufferParentAgentName;
-        const bufferedInstanceId = this.assistantBufferInstanceId;
-        const bufferedRawEventId = this.assistantBufferRawEventId;
-        const bufferedContent = this.takeAssistantBuffer();
+        const buffered = this.takeAssistantBuffer(agentName, instanceId);
+        const bufferedAgentName = buffered?.agentName ?? agentName;
+        const bufferedParentAgentName = buffered?.parentAgentName;
+        const bufferedInstanceId = buffered?.instanceId;
+        const bufferedRawEventId = buffered?.rawEventId;
+        const bufferedContent = buffered?.content ?? '';
         if (bufferedContent && bufferedContent !== content && !content.includes(bufferedContent)) {
           this.insertAssistantMessage({
             content: bufferedContent,
@@ -136,8 +146,13 @@ export class StreamReducer {
         if (this.persistMessages) {
           this.store.insertMessage({
             sessionId: this.sessionId,
+            runId: this.runId,
             role: 'assistant',
             content,
+            agentName: completeAgentName,
+            parentAgentName: completeParentAgentName,
+            instanceId: completeInstanceId,
+            rawEventId,
             createdAt,
           });
         }
@@ -352,37 +367,64 @@ export class StreamReducer {
   }
 
   flushAssistant(createdAt = Date.now()): void {
-    const content = this.assistantBuffer;
-    const agentName = this.assistantBufferAgentName ?? this.masterAgent;
-    const parentAgentName = this.assistantBufferParentAgentName;
-    const instanceId = this.assistantBufferInstanceId;
-    const rawEventId = this.assistantBufferRawEventId;
-    this.clearAssistantBuffer();
-    if (!content) {
-      return;
+    const buffers = [...this.assistantBuffers.values()];
+    this.assistantBuffers.clear();
+    for (const buffer of buffers) {
+      if (!buffer.content) {
+        continue;
+      }
+      this.insertAssistantMessage({
+        content: buffer.content,
+        agentName: buffer.agentName,
+        parentAgentName: buffer.parentAgentName,
+        instanceId: buffer.instanceId,
+        rawEventId: buffer.rawEventId,
+        createdAt,
+      });
     }
-    this.insertAssistantMessage({
-      content,
-      agentName,
-      parentAgentName,
-      instanceId,
-      rawEventId,
-      createdAt,
-    });
   }
 
-  private takeAssistantBuffer(): string {
-    const content = this.assistantBuffer;
-    this.clearAssistantBuffer();
-    return content;
+  finalizeActiveAgents(
+    status: 'completed' | 'failed' | 'cancelled',
+    createdAt = Date.now()
+  ): void {
+    const contexts = new Map<string, AgentTaskContext>();
+    for (const context of this.agentTasks.values()) {
+      contexts.set(context.instanceId, context);
+    }
+    for (const context of contexts.values()) {
+      if (this.finishedAgentInstances.has(context.instanceId)) {
+        continue;
+      }
+      this.finishedAgentInstances.add(context.instanceId);
+      this.store.insertAgentEvent({
+        runId: this.runId,
+        sessionId: this.sessionId,
+        agentName: context.agentName,
+        parentAgentName: context.parentAgentName,
+        instanceId: context.instanceId,
+        eventKind: status,
+        title: status === 'completed' ? 'Sub-agent completed with run' : `Sub-agent ${status} with run`,
+        status,
+        createdAt,
+      });
+    }
   }
 
-  private clearAssistantBuffer(): void {
-    this.assistantBuffer = '';
-    this.assistantBufferAgentName = undefined;
-    this.assistantBufferParentAgentName = undefined;
-    this.assistantBufferInstanceId = undefined;
-    this.assistantBufferRawEventId = undefined;
+  private takeAssistantBuffer(agentName: string, instanceId: string | undefined): AssistantBufferState | undefined {
+    const key = this.assistantBufferKey(agentName, instanceId);
+    let buffer = this.assistantBuffers.get(key);
+    if (!buffer && this.assistantBuffers.size === 1) {
+      buffer = this.assistantBuffers.values().next().value as AssistantBufferState | undefined;
+    }
+    if (buffer) {
+      this.assistantBuffers.delete(this.assistantBufferKey(buffer.agentName, buffer.instanceId));
+    }
+    return buffer;
+  }
+
+  private assistantBufferKey(agentName: string, instanceId: string | undefined): string {
+    return `${agentName}\u0000${instanceId ?? ''}`;
   }
 
   private insertAssistantMessage(options: {
@@ -396,8 +438,13 @@ export class StreamReducer {
     if (this.persistMessages) {
       this.store.insertMessage({
         sessionId: this.sessionId,
+        runId: this.runId,
         role: 'assistant',
         content: options.content,
+        agentName: options.agentName,
+        parentAgentName: options.parentAgentName,
+        instanceId: options.instanceId,
+        rawEventId: options.rawEventId,
         createdAt: options.createdAt,
       });
     }

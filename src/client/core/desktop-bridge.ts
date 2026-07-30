@@ -10,6 +10,7 @@ import type {
   GatewayRunRecord,
   GatewaySessionRecord,
 } from '../../gateway/store/types.js';
+import type { GoalSnapshot, OrchestrationGoalRecord } from '../../gateway/orchestration/index.js';
 
 export interface DesktopAppInfo {
   projectRoot: string;
@@ -73,6 +74,14 @@ export interface DesktopBridge {
   listRawEvents(filter?: { runId?: string; sessionId?: string }): Promise<GatewayRawEventRecord[]>;
   listRunFileChanges(runId: string): Promise<GatewayFileChangeRecord[]>;
   readFilePreview(filePath: string): Promise<FilePreview>;
+  listGoals(): Promise<OrchestrationGoalRecord[]>;
+  getGoalSnapshot(goalId: string): Promise<GoalSnapshot>;
+  createGoal(input: { objective: string; leaderAgent?: string; maxLoops?: number }): Promise<OrchestrationGoalRecord>;
+  startGoal(goalId: string): Promise<OrchestrationGoalRecord>;
+  pauseGoal(goalId: string): Promise<OrchestrationGoalRecord>;
+  resumeGoal(goalId: string): Promise<OrchestrationGoalRecord>;
+  cancelGoal(goalId: string): Promise<OrchestrationGoalRecord>;
+  advanceGoal(goalId: string): Promise<OrchestrationGoalRecord>;
   selectDirectory(): Promise<string | null>;
   selectFile(options?: { filters?: FileDialogFilter[] }): Promise<string | null>;
   getAppInfo(): Promise<DesktopAppInfo>;

@@ -257,8 +257,13 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   session_id TEXT NOT NULL,
+  run_id TEXT,
   role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
   content TEXT NOT NULL,
+  agent_name TEXT,
+  parent_agent_name TEXT,
+  instance_id TEXT,
+  raw_event_id INTEGER,
   tool_calls TEXT, -- JSON array of tool calls
   created_at INTEGER NOT NULL,
   FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE CASCADE
@@ -390,7 +395,7 @@ claude \
 ### Critical Spawn Handling Details:
 1. **Verbose stream requirement**: `--output-format stream-json` must be paired with `--verbose` in the runner's default argument set. The config exposes `claude.defaultArgs.verbose`, but the runner should default it to true for stream-json even if omitted.
 2. **Prompt files, not inline prompts**: The materializer writes rendered prompt files and the runner passes `--system-prompt-file` / `--append-system-prompt-file`. This avoids argv length limits and keeps run artifacts inspectable.
-3. **Runtime directory discovery**: The materializer writes runtime Claude files under `<runtime-dir>/.claude/` and the runner passes `--add-dir <runtime-dir>` so Claude can discover the generated agents/skills without mutating the user's project `.claude` directory. If a Claude version cannot discover runtime `.claude` content through `--add-dir`, the runner must fail with a clear compatibility error rather than silently falling back to a weaker contract.
+3. **Agent discovery from the launch cwd**: `--add-dir` grants file access but is not the discovery contract for project agents. Before launch, the materializer writes the complete team registry to `<selected-agent-workspace>/.claude/agents/`; Claude discovers it by walking from the process cwd. The per-run runtime copy remains an auditable snapshot. Missing generated agent definitions must produce a clear compatibility error.
 4. **Partial messages**: `--include-partial-messages` is enabled by default for interactive CLI/browser streaming when `outputFormat` is `stream-json`. It may be disabled in config for lower event volume.
 5. **Detached Spawning for Group Kill**: Spawning is done via `spawn(cmd, args, { cwd: gateway.workspace.cwd, detached: true })`. This runs the child process in its own process group on POSIX.
 6. **Buffer Splitting**: Stream output on `stdout` must be accumulated in a line buffer. Output lines are delimited by `\n`. Each complete line is parsed as JSON, written to SQLite, mirrored to `events.ndjson`, passed through `StreamReducer`, and emitted to any connected clients.
@@ -536,11 +541,11 @@ To allow seamless skill editing and overlay:
 * **全局 Overlays**: Saved at `~/.config/testspec/skills/`.
 * **项目 Overlays**: Saved in local folder `testspec/skills/`.
 
-Before launching Claude, the `Materializer` resolves overlays and builds a runtime skill/prompt view on disk. Custom agents and skills are materialized as Claude project-style files under the per-run runtime directory. Prompt content is written to files and passed with `--system-prompt-file` and `--append-system-prompt-file`.
+Before launching Claude, the `Materializer` resolves overlays and builds a runtime skill/prompt view on disk. It writes an auditable copy under the per-run runtime directory and writes the complete agent registry under each generated agent workspace so Claude can discover delegated agents from the launch cwd. Supported delegated-agent settings (`model`, `permissionMode`, `effort`, and preloaded `skills`) are emitted as frontmatter. Assigned skills are preloaded and the Skill tool is disabled for that agent to prevent unassigned project skills from being selected dynamically. Prompt content is written to files and passed with `--system-prompt-file` and `--append-system-prompt-file`.
 
 ### Avoiding Workspace Pollution
 
-The preferred first implementation is to materialize dynamic runtime files under a temporary or data-dir location rather than writing generated files into the user's `.claude/skills/` directory:
+Per-run snapshots stay under the data directory. Discovery files are written only inside TestSpec-managed agent workspaces (`<work-project>/agents/<agent>/.claude`), not into the user's source repository `.claude` directory:
 
 ```text
 ~/.local/share/testspec/gateway/runtime/<run-id>/

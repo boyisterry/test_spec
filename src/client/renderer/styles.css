@@ -1308,6 +1308,147 @@ button.compact {
   transform: translateX(0);
 }
 
+.goal-drawer {
+  position: fixed;
+  top: 52px;
+  right: 0;
+  bottom: 0;
+  z-index: 19;
+  display: flex;
+  width: min(720px, calc(100vw - 72px));
+  min-width: 0;
+  flex-direction: column;
+  background: var(--bg-window);
+  border-left: 1px solid var(--border-light);
+  box-shadow: -14px 0 34px rgba(0, 0, 0, 0.10);
+  transform: translateX(100%);
+  transition: transform 0.18s ease-out;
+}
+
+.goal-drawer.open {
+  transform: translateX(0);
+}
+
+.goal-drawer-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+.goal-create-form {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-card);
+}
+
+.goal-create-form label {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.goal-create-row,
+.goal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.goal-create-row .select-wrapper {
+  min-width: 220px;
+  flex: 1;
+}
+
+.goal-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.8fr) minmax(320px, 1.5fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.goal-list-section,
+.goal-detail-section,
+.goal-section {
+  min-width: 0;
+  padding: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-card);
+}
+
+.goal-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.goal-section {
+  padding: 10px;
+  background: var(--bg-window);
+}
+
+.goal-list,
+.goal-records {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.goal-list-row {
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  text-align: left;
+}
+
+.goal-list-row:hover,
+.goal-list-row.active {
+  background: var(--bg-selected);
+  border-color: var(--border-light);
+}
+
+.goal-record-row {
+  min-width: 0;
+  padding: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+}
+
+.goal-record-title,
+.goal-summary-title {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.goal-record-meta,
+.goal-list-meta,
+.goal-summary-meta {
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.goal-summary {
+  padding: 10px;
+  background: var(--bg-window);
+  border-radius: 6px;
+}
+
+@media (max-width: 900px) {
+  .goal-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 .run-inspector-header {
   display: flex;
   align-items: center;

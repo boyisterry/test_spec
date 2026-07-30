@@ -37,6 +37,7 @@ import type {
   GatewayRunRecord,
   GatewaySessionRecord,
 } from '../store/types.js';
+import type { OrchestrationEventRecord } from '../orchestration/index.js';
 
 const MAX_PREVIEW_BYTES = 128 * 1024;
 
@@ -66,6 +67,8 @@ export interface RuntimeEvent {
   fileChanges?: GatewayFileChangeRecord[];
   error?: string;
   code?: string;
+  goalId?: string;
+  orchestrationEvent?: OrchestrationEventRecord;
   createdAt: number;
 }
 
@@ -99,6 +102,18 @@ export class TestSpecRuntimeService {
 
   getEffectiveConfig(): ResolvedGatewayConfig {
     return this.config;
+  }
+
+  hasActiveRuns(): boolean {
+    return this.activeHandles.size > 0;
+  }
+
+  replaceEffectiveConfig(config: ResolvedGatewayConfig): void {
+    this.assertOpen();
+    if (config.server.dataDir !== this.config.server.dataDir) {
+      throw new Error('Changing server.dataDir requires rebuilding the runtime service.');
+    }
+    this.config = config;
   }
 
   updateConfig(patch: Partial<GatewayProjectConfigInput>): ResolvedGatewayConfig {
@@ -391,6 +406,9 @@ export class TestSpecRuntimeService {
       return;
     }
     this.closed = true;
+    for (const runId of this.activeHandles.keys()) {
+      void this.controller.cancelRun(runId).catch(() => undefined);
+    }
     this.subscriptions.clear();
     this.store.close();
   }

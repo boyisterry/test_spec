@@ -65,6 +65,8 @@ export class GatewaySqliteStore {
     this.db = new DatabaseSync(dbPath);
     this.initialize();
     this.migrateAgentEventInstanceIds();
+    this.migrateMessageAttribution();
+    this.backfillMessageAttribution();
     this.migrateLegacyMessageRoles();
   }
 
@@ -111,11 +113,18 @@ export class GatewaySqliteStore {
       CREATE TABLE IF NOT EXISTS messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         session_id TEXT NOT NULL,
+        run_id TEXT,
         role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
         content TEXT NOT NULL,
+        agent_name TEXT,
+        parent_agent_name TEXT,
+        instance_id TEXT,
+        raw_event_id INTEGER,
         tool_calls TEXT,
         created_at INTEGER NOT NULL,
-        FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE CASCADE
+        FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE CASCADE,
+        FOREIGN KEY (run_id) REFERENCES runs (id) ON DELETE CASCADE,
+        FOREIGN KEY (raw_event_id) REFERENCES raw_events (id) ON DELETE SET NULL
       );
 
       CREATE TABLE IF NOT EXISTS raw_events (
@@ -186,6 +195,89 @@ export class GatewaySqliteStore {
     const columns = this.db.prepare('PRAGMA table_info(agent_events)').all() as Array<Record<string, unknown>>;
     if (!columns.some((column) => column.name === 'instance_id')) {
       this.db.exec('ALTER TABLE agent_events ADD COLUMN instance_id TEXT');
+    }
+  }
+
+  private migrateMessageAttribution(): void {
+    const columns = this.db.prepare('PRAGMA table_info(messages)').all() as Array<Record<string, unknown>>;
+    const existing = new Set(columns.map((column) => String(column.name)));
+    for (const [name, definition] of [
+      ['run_id', 'TEXT'],
+      ['agent_name', 'TEXT'],
+      ['parent_agent_name', 'TEXT'],
+      ['instance_id', 'TEXT'],
+      ['raw_event_id', 'INTEGER'],
+    ] as const) {
+      if (!existing.has(name)) {
+        this.db.exec(`ALTER TABLE messages ADD COLUMN ${name} ${definition}`);
+      }
+    }
+  }
+
+  private backfillMessageAttribution(): void {
+    const assistantMessages = this.db.prepare(`
+      SELECT id, session_id, content, created_at
+      FROM messages
+      WHERE role IN ('assistant', 'system') AND agent_name IS NULL
+    `).all() as Array<Record<string, unknown>>;
+    const findAgentEvent = this.db.prepare(`
+      SELECT run_id, agent_name, parent_agent_name, instance_id, raw_event_id
+      FROM agent_events
+      WHERE session_id = ? AND event_kind = 'message' AND content = ?
+      ORDER BY ABS(created_at - ?) ASC, id ASC
+      LIMIT 1
+    `);
+    const updateMessage = this.db.prepare(`
+      UPDATE messages
+      SET run_id = ?, agent_name = ?, parent_agent_name = ?, instance_id = ?, raw_event_id = ?
+      WHERE id = ?
+    `);
+    for (const message of assistantMessages) {
+      const event = findAgentEvent.get(
+        String(message.session_id),
+        String(message.content),
+        Number(message.created_at)
+      ) as Record<string, unknown> | undefined;
+      if (event) {
+        updateMessage.run(
+          typeof event.run_id === 'string' ? event.run_id : null,
+          typeof event.agent_name === 'string' ? event.agent_name : null,
+          typeof event.parent_agent_name === 'string' ? event.parent_agent_name : null,
+          typeof event.instance_id === 'string' ? event.instance_id : null,
+          typeof event.raw_event_id === 'number' ? event.raw_event_id : null,
+          Number(message.id)
+        );
+      }
+    }
+
+    const userMessages = this.db.prepare(`
+      SELECT id, session_id, content, created_at
+      FROM messages
+      WHERE role = 'user' AND run_id IS NULL
+    `).all() as Array<Record<string, unknown>>;
+    const findRun = this.db.prepare(`
+      SELECT id, agent
+      FROM runs
+      WHERE session_id = ? AND prompt = ?
+      ORDER BY ABS(created_at - ?) ASC, created_at ASC
+      LIMIT 1
+    `);
+    const updateUserMessage = this.db.prepare(`
+      UPDATE messages SET run_id = ?, agent_name = ? WHERE id = ?
+    `);
+    for (const message of userMessages) {
+      const run = findRun.get(
+        String(message.session_id),
+        String(message.content),
+        Number(message.created_at)
+      ) as Record<string, unknown> | undefined;
+      if (run) {
+        updateUserMessage.run(
+          typeof run.id === 'string' ? run.id : null,
+          typeof run.agent === 'string' ? run.agent : null,
+          Number(message.id)
+        );
+      }
     }
   }
 
@@ -301,12 +393,20 @@ export class GatewaySqliteStore {
 
   insertMessage(record: GatewayMessageRecord): number {
     const result = this.db.prepare(`
-      INSERT INTO messages (session_id, role, content, tool_calls, created_at)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO messages (
+        session_id, run_id, role, content, agent_name, parent_agent_name,
+        instance_id, raw_event_id, tool_calls, created_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       record.sessionId,
+      record.runId ?? null,
       record.role,
       record.content,
+      record.agentName ?? null,
+      record.parentAgentName ?? null,
+      record.instanceId ?? null,
+      record.rawEventId ?? null,
       toJson(record.toolCalls),
       record.createdAt
     );
@@ -432,8 +532,13 @@ export class GatewaySqliteStore {
     return rows.map((row) => ({
       id: Number(row.id),
       sessionId: String(row.session_id),
+      runId: typeof row.run_id === 'string' ? row.run_id : undefined,
       role: row.role as GatewayMessageRecord['role'],
       content: String(row.content),
+      agentName: typeof row.agent_name === 'string' ? row.agent_name : undefined,
+      parentAgentName: typeof row.parent_agent_name === 'string' ? row.parent_agent_name : undefined,
+      instanceId: typeof row.instance_id === 'string' ? row.instance_id : undefined,
+      rawEventId: typeof row.raw_event_id === 'number' ? row.raw_event_id : undefined,
       toolCalls: fromJsonArray(row.tool_calls),
       createdAt: Number(row.created_at),
     }));

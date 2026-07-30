@@ -39,8 +39,13 @@ export interface GatewayRunRecord {
 export interface GatewayMessageRecord {
   id?: number;
   sessionId: string;
+  runId?: string;
   role: GatewayMessageRole;
   content: string;
+  agentName?: string;
+  parentAgentName?: string;
+  instanceId?: string;
+  rawEventId?: number;
   toolCalls?: unknown[];
   createdAt: number;
 }

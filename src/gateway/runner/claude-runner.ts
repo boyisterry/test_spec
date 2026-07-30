@@ -23,6 +23,7 @@ export interface ClaudeRunnerRequest {
   permissionMode?: string;
   model?: string;
   effort?: string;
+  jsonSchema?: Record<string, unknown>;
   extraArgs?: string[];
   store: GatewaySqliteStore;
   runFiles: GatewayRunFilePaths;
@@ -49,11 +50,11 @@ interface ActiveRun {
 }
 
 export class ClaudeAddDirCompatibilityError extends Error {
-  constructor(runtimeDir: string, stderr: string) {
+  constructor(agentDir: string, stderr: string) {
     const excerpt = stderr.trim().split(/\r?\n/).slice(0, 6).join('\n');
     super(
-      `Claude Code could not discover TestSpec runtime .claude content through --add-dir ${runtimeDir}. ` +
-      'Update Claude Code to a version that supports runtime .claude discovery via --add-dir, or configure a compatible Claude executable.' +
+      `Claude Code could not discover the generated TestSpec agent definition in ${agentDir}. ` +
+      'Rebuild the agent workspace or configure a compatible Claude executable.' +
       (excerpt ? `\nClaude stderr:\n${excerpt}` : '')
     );
     this.name = 'ClaudeAddDirCompatibilityError';
@@ -76,7 +77,7 @@ function appendBounded(buffer: string, chunk: string, maxLength = 16_384): strin
 }
 
 function detectAddDirCompatibilityError(request: ClaudeRunnerRequest, stderr: string): ClaudeAddDirCompatibilityError | undefined {
-  if (!request.runtimeDir || stderr.trim().length === 0) {
+  if (stderr.trim().length === 0) {
     return undefined;
   }
 
@@ -103,7 +104,7 @@ function detectAddDirCompatibilityError(request: ClaudeRunnerRequest, stderr: st
       normalized.includes('failed to discover'));
 
   return indicatesMissingRuntimeAgent || indicatesAddDirUnsupported || indicatesRuntimeDiscoveryFailure
-    ? new ClaudeAddDirCompatibilityError(request.runtimeDir, stderr)
+    ? new ClaudeAddDirCompatibilityError(`${request.cwd}/.claude/agents`, stderr)
     : undefined;
 }
 
@@ -147,6 +148,9 @@ export function buildClaudeArgs(request: ClaudeRunnerRequest): string[] {
   pushOption(args, '--permission-mode', request.permissionMode);
   pushOption(args, '--model', request.model);
   pushOption(args, '--effort', request.effort);
+  if (request.jsonSchema) {
+    args.push('--json-schema', JSON.stringify(request.jsonSchema));
+  }
 
   args.push(...(request.extraArgs ?? []));
   args.push(request.prompt);
@@ -216,6 +220,7 @@ export class ClaudeCliRunner {
         settled = true;
         flushStdoutBuffer();
         void outputQueue.then(() => {
+          reducer.finalizeActiveAgents('failed');
           request.store.markRunFinished(request.runId, 'failed', error.message);
           cleanup();
           reject(error);
@@ -263,6 +268,7 @@ export class ClaudeCliRunner {
           const wasCancelled = this.cancelledRunIds.has(request.runId);
           const status = wasCancelled ? 'cancelled' : exitCode === 0 ? 'completed' : 'failed';
           const error = status === 'failed' ? buildFailureMessage(request, exitCode, signal, stderrBuffer) : undefined;
+          reducer.finalizeActiveAgents(status === 'completed' ? 'failed' : status);
           request.store.markRunFinished(
             request.runId,
             status,

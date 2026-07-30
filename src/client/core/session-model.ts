@@ -21,7 +21,7 @@ import {
   type ClientRun,
   type ClientSession,
 } from './event-types.js';
-import { normalizeRuntimeStreamEvent } from './stream-format.js';
+import { normalizeRuntimeStreamEvents, type ClientStreamUpdate } from './stream-format.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -147,16 +147,23 @@ export class TestSpecClientState {
       return;
     }
 
-    const stream = normalizeRuntimeStreamEvent(event);
-    if (stream?.kind === 'assistant_delta' && event.runId && stream.text) {
-      this.streamingTextByRun.set(
-        event.runId,
-        `${this.streamingTextByRun.get(event.runId) ?? ''}${stream.text}`
-      );
+    const streams = normalizeRuntimeStreamEvents(event);
+    for (const stream of streams) {
+      if (stream.kind === 'assistant_delta' && event.runId && stream.text) {
+        this.streamingTextByRun.set(
+          event.runId,
+          `${this.streamingTextByRun.get(event.runId) ?? ''}${stream.text}`
+        );
+      }
     }
     if (event.type === 'stream.event' && event.runId) {
-      if (stream?.kind !== 'assistant_delta') {
-        this.appendTimelineItem(timelineItemFromRuntimeEvent(event, this.resolveRuntimeAgentTask(event)));
+      const taskContext = this.resolveRuntimeAgentTask(event);
+      for (const [index, stream] of streams.entries()) {
+        if (stream.kind !== 'assistant_delta') {
+          this.appendTimelineItem(timelineItemFromRuntimeEvent(event, taskContext, stream, index));
+        }
+      }
+      if (streams.some((stream) => stream.kind !== 'assistant_delta')) {
         this.rememberRuntimeEvent(event);
       }
     }
@@ -224,9 +231,12 @@ export class TestSpecClientState {
         },
         createdAt: record.createdAt,
       };
-      const item = timelineItemFromRuntimeEvent(runtimeEvent, this.resolveRuntimeAgentTask(runtimeEvent));
-      if (item) {
-        items.push(item);
+      const taskContext = this.resolveRuntimeAgentTask(runtimeEvent);
+      for (const [index, stream] of normalizeRuntimeStreamEvents(runtimeEvent).entries()) {
+        const item = timelineItemFromRuntimeEvent(runtimeEvent, taskContext, stream, index);
+        if (item) {
+          items.push(item);
+        }
       }
     }
     const byRun = new Map<string, ClientRunTimelineItem[]>();
@@ -441,29 +451,41 @@ function buildAgentSummaries(events: ClientAgentEvent[]): ClientRunAgentSummary[
   return [...grouped.values()].sort((left, right) => right.lastEventAt - left.lastEventAt || left.agentName.localeCompare(right.agentName));
 }
 
-function timelineItemFromRuntimeEvent(event: RuntimeEvent, taskContext?: RuntimeAgentTaskContext): ClientRunTimelineItem | undefined {
+function timelineItemFromRuntimeEvent(
+  event: RuntimeEvent,
+  taskContext: RuntimeAgentTaskContext | undefined,
+  stream: ClientStreamUpdate,
+  streamIndex = 0
+): ClientRunTimelineItem | undefined {
   if (!event.runId || !event.event) {
     return undefined;
   }
   const data = event.event.eventData;
   const record = isRecord(data) ? data : {};
-  const stream = normalizeRuntimeStreamEvent(event);
   const invocation = subagentInvocationFromEvent(record);
-  const subAgentName = directSubagentNameFromEvent(record) ?? invocation?.agentName ?? subagentNameFromEvent(record);
-  const agentName = stringField(record, 'agentName', 'agent_name', 'agent') ?? taskContext?.agentName ?? subAgentName ?? event.agent ?? 'agent';
+  const directSubAgent = directSubagentNameFromEvent(record);
+  const usesTaskContext = stream.kind === 'tool_call' || Boolean(directSubAgent) ||
+    (record.type === 'system' && Boolean(taskContext));
+  const agentName = stream.agentName ?? stringField(record, 'agentName', 'agent_name', 'agent') ??
+    (usesTaskContext ? taskContext?.agentName : undefined) ??
+    (stream.kind === 'tool_call' ? invocation?.agentName : directSubAgent) ??
+    event.agent ?? 'agent';
   const parentAgentName = stringField(record, 'parentAgentName', 'parent_agent_name') ??
-    taskContext?.parentAgentName ?? (subAgentName ? event.agent : undefined);
+    (usesTaskContext ? taskContext?.parentAgentName : undefined) ??
+    (agentName !== event.agent ? event.agent : undefined);
   const title = timelineTitle(event.event.eventType, record, stream);
-  const content = stream?.text ?? (typeof data === 'string' ? data : undefined);
+  const content = stream.text ?? (typeof data === 'string' ? data : undefined);
   const taskStatus = taskStatusFromRuntimeRecord(record);
   return {
-    id: `raw-${event.event.rawEventId}`,
+    id: `raw-${event.event.rawEventId}-${streamIndex}`,
     runId: event.runId,
     sessionId: event.sessionId,
     agentName,
     parentAgentName,
-    instanceId: taskContext?.instanceId ?? invocation?.instanceId ?? (directSubagentNameFromEvent(record) ? stringField(record, 'parent_tool_use_id') : undefined),
-    kind: runtimeTaskKind(record, taskStatus) ?? stream?.kind ?? event.event.eventType,
+    instanceId: stream.instanceId ?? (usesTaskContext ? taskContext?.instanceId : undefined) ??
+      (stream.kind === 'tool_call' ? invocation?.instanceId : undefined) ??
+      (directSubagentNameFromEvent(record) ? stringField(record, 'parent_tool_use_id') : undefined),
+    kind: runtimeTaskKind(record, taskStatus) ?? stream.kind ?? event.event.eventType,
     title,
     content,
     status: taskStatus,
@@ -550,7 +572,7 @@ function runtimeTaskKind(record: Record<string, unknown>, status: string | undef
 function timelineTitle(
   eventType: string,
   record: Record<string, unknown>,
-  stream: ReturnType<typeof normalizeRuntimeStreamEvent>
+  stream: ClientStreamUpdate
 ): string {
   if (record.type === 'system') {
     const subtype = stringField(record, 'subtype');
@@ -603,6 +625,9 @@ function statusFromAgentEvent(
   event: ClientAgentEvent,
   current: ClientRunAgentInstanceSummary['status'] = 'queued'
 ): ClientRunAgentInstanceSummary['status'] {
+  if (current === 'completed' || current === 'failed' || current === 'cancelled') {
+    return current;
+  }
   if (event.eventKind === 'completed' || event.eventKind === 'failed' || event.eventKind === 'cancelled') {
     return event.eventKind;
   }

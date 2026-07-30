@@ -92,14 +92,35 @@ function buildAgentFile(
   options: {
     cwd: string;
     skills: string[];
+    args?: {
+      model?: string;
+      permissionMode?: string;
+      effort?: string;
+    };
   }
 ): string {
+  const frontmatter = [
+    `name: ${escapeFrontmatter(name)}`,
+    `description: ${escapeFrontmatter(description)}`,
+  ];
+  if (options.args?.model) {
+    frontmatter.push(`model: ${escapeFrontmatter(options.args.model)}`);
+  }
+  if (options.args?.permissionMode) {
+    frontmatter.push(`permissionMode: ${escapeFrontmatter(options.args.permissionMode)}`);
+  }
+  if (options.args?.effort) {
+    frontmatter.push(`effort: ${escapeFrontmatter(options.args.effort)}`);
+  }
+  if (options.skills.length > 0) {
+    frontmatter.push(`skills: [${options.skills.map(escapeFrontmatter).join(', ')}]`);
+    frontmatter.push('disallowedTools: ["Skill"]');
+  }
   const skillSection = options.skills.length > 0
     ? `\n## Assigned TestSpec Skills\n\n${options.skills.map((skill) => `- \`${skill}\``).join('\n')}\n\nUse only these assigned skills unless the master explicitly asks for broader project context.\n`
     : '\n## Assigned TestSpec Skills\n\nNo agent-specific skills are configured. Use the shared TestSpec runtime skills when needed.\n';
   return `---
-name: ${escapeFrontmatter(name)}
-description: ${escapeFrontmatter(description)}
+${frontmatter.join('\n')}
 ---
 
 ## Agent Workspace
@@ -107,6 +128,8 @@ description: ${escapeFrontmatter(description)}
 Work from this directory unless the user or master agent explicitly instructs otherwise:
 
 \`${options.cwd}\`
+
+Claude sub-agents inherit the parent process directory. Treat the path above as your logical workspace: use absolute paths for scratch files and keep them under it. Write shared TestSpec deliverables only to the work-project paths explicitly required by the task.
 
 ## Required Startup Reading
 
@@ -137,7 +160,7 @@ export function buildGatewaySubAgentRegistry(config: ResolvedGatewayConfig): str
 
 ${lines.join('\n')}
 
-You are the master coordinator. Decompose work, delegate specialized subtasks when useful, reconcile results, and produce the final user-facing answer.
+You are the master coordinator. For TestSpec workflow tasks, use the configured Agent tool for specialized stages, enforce analysis and review gates, send \`REWORK\` findings back to the responsible agent, and do not report completion until every delegated instance is terminal and the final review passes. For simple conversation or configuration questions, answer directly without manufacturing delegation.
 `;
 }
 
@@ -150,7 +173,7 @@ Master agent: ${config.masterAgent}
 
 Use the materialized TestSpec skills and configured Claude agents from the runtime directory. Keep user-facing responses concise, and persist implementation decisions in the workspace when the requested task changes files.
 
-When invoking or acting as an agent, the selected agent must first inspect its generated work-project files under \`<agent-workspace>/.claude/agents/<agent>.md\` and \`<agent-workspace>/.claude/skills/*/SKILL.md\`.
+When invoking or acting as an agent, the selected agent must first inspect its generated work-project files under \`<agent-workspace>/.claude/agents/<agent>.md\` and \`<agent-workspace>/.claude/skills/*/SKILL.md\`. Claude sub-agents inherit the parent process directory, so each agent must use the absolute logical workspace path stated in its definition for scratch work.
 `;
 }
 
@@ -192,22 +215,20 @@ export async function materializeGatewayRuntime(
     cwd: string;
     skills: string[];
     missingSkills: string[];
+    args?: ResolvedGatewayConfig['agents'][string]['args'];
   }> = {};
+  const agentFiles = new Map<string, string>();
+  const teamSkillIds = [...new Set(Object.values(config.agents).flatMap((agent) => agent.skills))];
+
   for (const [name, agent] of Object.entries(config.agents)) {
     const prompt = await loadPrompt(config.projectRoot, agent.prompt);
     const cwd = config.agentWorkspaces[name] ?? config.workspace.cwd;
     await fs.mkdir(cwd, { recursive: true });
     const missingSkills: string[] = [];
     const perAgentSkillsDir = path.join(agentSkillsDir, name);
-    const localClaudeDir = path.join(cwd, '.claude');
-    const localAgentsDir = path.join(localClaudeDir, 'agents');
-    const localSkillsDir = path.join(localClaudeDir, 'skills');
     await fs.mkdir(perAgentSkillsDir, { recursive: true });
-    await fs.mkdir(localAgentsDir, { recursive: true });
-    await fs.mkdir(localSkillsDir, { recursive: true });
     for (const skillId of agent.skills) {
       const copied = await copySkillById(skillId, perAgentSkillsDir, skillSourceRoots);
-      await copySkillById(skillId, localSkillsDir, skillSourceRoots);
       if (!copied) {
         missingSkills.push(skillId);
       }
@@ -218,23 +239,33 @@ export async function materializeGatewayRuntime(
       cwd,
       skills: agent.skills,
       missingSkills,
+      args: agent.args,
     };
-    await fs.writeFile(
-      path.join(agentsDir, `${name}.md`),
-      buildAgentFile(name, agent.description, prompt, {
-        cwd,
-        skills: agent.skills,
-      }),
-      'utf-8'
-    );
-    await fs.writeFile(
-      path.join(localAgentsDir, `${name}.md`),
-      buildAgentFile(name, agent.description, prompt, {
-        cwd,
-        skills: agent.skills,
-      }),
-      'utf-8'
-    );
+    agentFiles.set(name, buildAgentFile(name, agent.description, prompt, {
+      cwd,
+      skills: agent.skills,
+      args: agent.args,
+    }));
+  }
+
+  for (const [name, content] of agentFiles) {
+    await fs.writeFile(path.join(agentsDir, `${name}.md`), content, 'utf-8');
+  }
+
+  for (const agent of Object.values(resolvedAgents)) {
+    const localClaudeDir = path.join(agent.cwd, '.claude');
+    const localAgentsDir = path.join(localClaudeDir, 'agents');
+    const localSkillsDir = path.join(localClaudeDir, 'skills');
+    await fs.rm(localAgentsDir, { recursive: true, force: true });
+    await fs.rm(localSkillsDir, { recursive: true, force: true });
+    await fs.mkdir(localAgentsDir, { recursive: true });
+    await fs.mkdir(localSkillsDir, { recursive: true });
+    for (const [name, content] of agentFiles) {
+      await fs.writeFile(path.join(localAgentsDir, `${name}.md`), content, 'utf-8');
+    }
+    for (const skillId of teamSkillIds) {
+      await copySkillById(skillId, localSkillsDir, skillSourceRoots);
+    }
   }
 
   const registry = buildGatewaySubAgentRegistry(config);

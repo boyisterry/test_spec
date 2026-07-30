@@ -79,6 +79,7 @@
             <p id="activeProjectSubtitle">创建或选择项目空间后开始对话和发布任务。</p>
           </div>
           <div class="project-chat-actions">
+            <button id="goalModeButton" type="button" class="secondary">目标模式</button>
             <button id="runInspectorButton" type="button" class="secondary">运行感知</button>
             <button id="projectNewChat" type="button" class="secondary">新对话</button>
             <button id="focusTaskComposer" type="button">发布任务</button>
@@ -242,7 +243,7 @@
                     </div>
                   </div>
                   <div class="form-group">
-                    <label for="agentExtraArgs">附加 CLI 参数</label>
+                    <label for="agentExtraArgs">直接启动附加 CLI 参数（委派子 Agent 不适用）</label>
                     <textarea id="agentExtraArgs" rows="3" placeholder="每行一个参数"></textarea>
                   </div>
                   <div class="form-group">
@@ -334,6 +335,38 @@
                       <option value="plan">plan</option>
                     </select>
                   </div>
+                </div>
+                <div class="form-group checkbox-group">
+                  <label>
+                    <input id="configEnforceReview" type="checkbox">
+                    启用 Leader 最终审查门禁
+                  </label>
+                </div>
+                <div class="form-group">
+                  <label for="configReviewerAgent">审查 Agent</label>
+                  <input id="configReviewerAgent" placeholder="case-review-agent">
+                </div>
+                <div class="form-group">
+                  <label for="configPassPattern">审查通过正则</label>
+                  <input id="configPassPattern" placeholder="\bPASS\b">
+                </div>
+                <div class="form-group checkbox-group">
+                  <label><input id="configRequireFinalReview" type="checkbox"> 目标模式必须通过最终门禁</label>
+                </div>
+                <div class="form-group checkbox-group">
+                  <label><input id="configAutoResume" type="checkbox"> 客户端重启后自动恢复目标</label>
+                </div>
+                <div class="form-group">
+                  <label for="configMaxParallelAgents">最大并行 Agent</label>
+                  <input id="configMaxParallelAgents" type="number" min="1" max="16">
+                </div>
+                <div class="form-group">
+                  <label for="configMaxAttemptsPerStep">单步骤最大尝试次数</label>
+                  <input id="configMaxAttemptsPerStep" type="number" min="1">
+                </div>
+                <div class="form-group">
+                  <label for="configMaxPlanRevisions">最大计划修订次数</label>
+                  <input id="configMaxPlanRevisions" type="number" min="1">
                 </div>
               </div>
               <button id="saveConfig" type="submit">保存项目配置</button>
@@ -437,6 +470,54 @@
             <pre id="runInspectorRecentEvents" class="inspector-events">暂无运行事件。</pre>
           </div>
         </section>
+      </div>
+    </aside>
+
+    <aside id="goalDrawer" class="goal-drawer" aria-hidden="true" aria-label="目标模式">
+      <div class="run-inspector-header">
+        <div>
+          <div class="run-inspector-title">目标模式</div>
+          <div class="run-inspector-subtitle">由 Leader 持续规划、调度、审查和返工</div>
+        </div>
+        <button id="closeGoalDrawer" type="button" class="secondary compact" aria-label="关闭目标模式">关闭</button>
+      </div>
+      <div class="goal-drawer-body">
+        <form id="goalForm" class="goal-create-form">
+          <label for="goalObjective">目标</label>
+          <textarea id="goalObjective" rows="3" placeholder="描述需要持续编排直到通过最终门禁的完整目标"></textarea>
+          <div class="goal-create-row">
+            <div class="select-wrapper"><select id="goalLeader"></select></div>
+            <button type="submit">创建目标</button>
+          </div>
+        </form>
+        <div class="goal-layout">
+          <section class="goal-list-section">
+            <div class="inspector-card-title">目标记录</div>
+            <div id="goalList" class="goal-list empty-state">暂无目标。</div>
+          </section>
+          <section class="goal-detail-section">
+            <div id="goalSummary" class="goal-summary empty-state">选择目标查看状态。</div>
+            <div class="goal-actions">
+              <button id="startGoal" type="button">启动</button>
+              <button id="pauseGoal" type="button" class="secondary">暂停</button>
+              <button id="resumeGoal" type="button" class="secondary">恢复</button>
+              <button id="advanceGoal" type="button" class="secondary">推进一步</button>
+              <button id="cancelGoal" type="button" class="secondary danger">取消</button>
+            </div>
+            <section class="goal-section">
+              <div class="inspector-card-title">执行步骤</div>
+              <div id="goalSteps" class="goal-records empty-state">暂无步骤。</div>
+            </section>
+            <section class="goal-section">
+              <div class="inspector-card-title">质量门禁</div>
+              <div id="goalGates" class="goal-records empty-state">暂无门禁。</div>
+            </section>
+            <section class="goal-section">
+              <div class="inspector-card-title">问题与返工</div>
+              <div id="goalFindings" class="goal-records empty-state">暂无 finding。</div>
+            </section>
+          </section>
+        </div>
       </div>
     </aside>
 

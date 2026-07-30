@@ -55,6 +55,10 @@ gateway:
       prompt: testspec/agents/reviewer.md
       skills:
         - custom-skill
+      args:
+        model: reviewer-model
+        permissionMode: auto
+        effort: high
 `
     );
 
@@ -65,6 +69,11 @@ gateway:
       expect(fs.readFileSync(path.join(runtime.agentsDir, 'testspec-master.md'), 'utf-8')).toContain('Master prompt');
       expect(fs.readFileSync(path.join(runtime.agentsDir, 'testspec-master.md'), 'utf-8')).toContain('custom-skill');
       expect(fs.readFileSync(path.join(runtime.agentsDir, 'spec-reviewer.md'), 'utf-8')).toContain('Reviewer prompt');
+      expect(fs.readFileSync(path.join(runtime.agentsDir, 'spec-reviewer.md'), 'utf-8')).toContain('model: "reviewer-model"');
+      expect(fs.readFileSync(path.join(runtime.agentsDir, 'spec-reviewer.md'), 'utf-8')).toContain('permissionMode: "auto"');
+      expect(fs.readFileSync(path.join(runtime.agentsDir, 'spec-reviewer.md'), 'utf-8')).toContain('effort: "high"');
+      expect(fs.readFileSync(path.join(runtime.agentsDir, 'spec-reviewer.md'), 'utf-8')).toContain('skills: ["custom-skill"]');
+      expect(fs.readFileSync(path.join(runtime.agentsDir, 'spec-reviewer.md'), 'utf-8')).toContain('disallowedTools: ["Skill"]');
       expect(fs.readFileSync(path.join(runtime.agentsDir, 'spec-reviewer.md'), 'utf-8')).toContain(path.join(projectRoot, '.testspec', 'shared', 'agents', 'spec-reviewer'));
       expect(fs.readFileSync(path.join(runtime.agentsDir, 'spec-reviewer.md'), 'utf-8')).toContain('Required Startup Reading');
       expect(fs.readFileSync(runtime.systemPromptPath, 'utf-8')).toContain('TestSpec runtime service');
@@ -76,6 +85,9 @@ gateway:
       const reviewerWorkspace = path.join(projectRoot, '.testspec', 'shared', 'agents', 'spec-reviewer');
       expect(fs.existsSync(reviewerWorkspace)).toBe(true);
       expect(fs.readFileSync(path.join(reviewerWorkspace, '.claude', 'agents', 'spec-reviewer.md'), 'utf-8')).toContain('Reviewer prompt');
+      expect(fs.existsSync(path.join(reviewerWorkspace, '.claude', 'agents', 'testspec-master.md'))).toBe(true);
+      const masterWorkspace = path.join(projectRoot, '.testspec', 'shared', 'agents', 'testspec-master');
+      expect(fs.existsSync(path.join(masterWorkspace, '.claude', 'agents', 'spec-reviewer.md'))).toBe(true);
       expect(fs.readFileSync(path.join(reviewerWorkspace, '.claude', 'skills', 'custom-skill', 'SKILL.md'), 'utf-8')).toBe('Custom skill');
       const manifest = JSON.parse(fs.readFileSync(runtime.agentManifestPath, 'utf-8'));
       expect(manifest.masterAgent).toBe('testspec-master');

@@ -1,5 +1,5 @@
 import type { RuntimeEvent } from '../../gateway/service/index.js';
-import { normalizeRuntimeStreamEvent } from '../core/stream-format.js';
+import { normalizeRuntimeStreamEvents } from '../core/stream-format.js';
 
 export type CliEventWriter = (text: string) => void;
 
@@ -31,26 +31,26 @@ export function renderCliRuntimeEvent(
     return;
   }
 
-  const update = normalizeRuntimeStreamEvent(event);
   const key = runKey(event);
-  let text: string | undefined;
-
-  if (update?.kind === 'assistant_delta') {
-    text = update.text || undefined;
-    assistantDeltaByRun.set(key, `${assistantDeltaByRun.get(key) ?? ''}${text ?? ''}`);
-  } else if (update?.kind === 'assistant_message') {
-    const fullText = update.text ?? '';
-    const streamedText = assistantDeltaByRun.get(key) ?? '';
-    assistantDeltaByRun.delete(key);
-    text = streamedText && fullText.startsWith(streamedText)
-      ? fullText.slice(streamedText.length) || undefined
-      : fullText || undefined;
-  } else if (update?.kind === 'tool_call') {
-    text = `\n[tool] ${update.title ?? 'tool'}\n`;
-  }
-
-  if (text) {
-    (options.write ?? ((chunk) => process.stdout.write(chunk)))(text);
+  const write = options.write ?? ((chunk: string) => process.stdout.write(chunk));
+  for (const update of normalizeRuntimeStreamEvents(event)) {
+    let text: string | undefined;
+    if (update.kind === 'assistant_delta') {
+      text = update.text || undefined;
+      assistantDeltaByRun.set(key, `${assistantDeltaByRun.get(key) ?? ''}${text ?? ''}`);
+    } else if (update.kind === 'assistant_message') {
+      const fullText = update.text ?? '';
+      const streamedText = assistantDeltaByRun.get(key) ?? '';
+      assistantDeltaByRun.delete(key);
+      text = streamedText && fullText.startsWith(streamedText)
+        ? fullText.slice(streamedText.length) || undefined
+        : fullText || undefined;
+    } else if (update.kind === 'tool_call') {
+      text = `\n[tool] ${update.title ?? 'tool'}\n`;
+    }
+    if (text) {
+      write(text);
+    }
   }
   clearRunState(event);
 }

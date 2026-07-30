@@ -2,6 +2,7 @@ export * from './config/index.js';
 export * from './documents/index.js';
 export * from './materializer/index.js';
 export * from './orchestrator/index.js';
+export * from './orchestration/index.js';
 export * from './reducer/index.js';
 export * from './runtime/index.js';
 export * from './runner/index.js';

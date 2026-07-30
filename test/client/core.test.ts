@@ -49,6 +49,39 @@ describe('client core state and formatting', () => {
       createdAt: 101,
     };
     expect(formatRuntimeStreamEvent(tool)).toBe('\n[tool] Read\n');
+
+    const mixed: RuntimeEvent = {
+      type: 'stream.event',
+      runId: 'run-1',
+      sessionId: 'session-1',
+      agent: 'testspec-leader',
+      event: {
+        rawEventId: 3,
+        eventType: 'assistant',
+        eventData: {
+          type: 'assistant',
+          message: { content: [
+            { type: 'text', text: 'I will delegate.' },
+            {
+              type: 'tool_use',
+              id: 'call-reviewer',
+              name: 'Agent',
+              input: { subagent_type: 'case-review-agent' },
+            },
+          ] },
+        },
+        createdAt: 101,
+      },
+      createdAt: 101,
+    };
+    expect(formatRuntimeStreamEvent(mixed)).toBe('I will delegate.\n[tool] case-review-agent\n');
+
+    const state = new TestSpecClientState();
+    state.applyRuntimeEvent(mixed);
+    expect(state.timelineByRun.get('run-1')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'assistant_message', agentName: 'testspec-leader' }),
+      expect.objectContaining({ kind: 'tool_call', agentName: 'case-review-agent', instanceId: 'call-reviewer' }),
+    ]));
   });
 
   it('renders CLI assistant messages without duplicating streamed deltas', () => {
@@ -497,6 +530,27 @@ describe('client core state and formatting', () => {
         instances: [expect.objectContaining({ instanceId: 'call-case-writer', status: 'completed' })],
       }),
     ]);
+
+    state.applyRuntimeEvent({
+      type: 'stream.event',
+      ...base,
+      event: {
+        rawEventId: 4,
+        eventType: 'assistant',
+        eventData: {
+          type: 'assistant',
+          subagent_type: 'case-writer-agent',
+          parent_tool_use_id: 'call-case-writer',
+          content: 'late delivery message',
+        },
+        createdAt: 104,
+      },
+      createdAt: 104,
+    });
+    expect(state.agentSummariesByRun.get(base.runId)?.[0]).toEqual(expect.objectContaining({
+      status: 'completed',
+      activeInstanceCount: 0,
+    }));
   });
 
   it('builds sorted agent view models from resolved config', () => {

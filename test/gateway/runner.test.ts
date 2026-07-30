@@ -21,6 +21,7 @@ describe('ClaudeCliRunner', () => {
       systemPromptFile: '/runtime/prompts/system.md',
       appendSystemPromptFile: '/runtime/prompts/append.md',
       permissionMode: 'acceptEdits',
+      jsonSchema: { type: 'object', required: ['status'] },
       store: {} as never,
       runFiles: {} as never,
     });
@@ -28,6 +29,7 @@ describe('ClaudeCliRunner', () => {
     expect(args).toContain('--include-partial-messages');
     expect(args).toContain('--system-prompt-file');
     expect(args).toContain('--append-system-prompt-file');
+    expect(args).toContain('--json-schema');
     expect(args).not.toContain('--agents');
     expect(args.at(-1)).toBe('hello');
   });
@@ -133,7 +135,7 @@ console.error('stderr line');
     }
   });
 
-  it('surfaces a clear compatibility error when Claude cannot discover runtime agents through --add-dir', async () => {
+  it('surfaces a clear compatibility error when Claude cannot discover a generated agent definition', async () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'testspec-gateway-runner-'));
     const fakeClaude = path.join(tempDir, 'incompatible-claude.mjs');
     fs.writeFileSync(
@@ -182,9 +184,71 @@ process.exit(1);
       });
 
       expect(result.status).toBe('failed');
-      expect(result.error).toContain('could not discover TestSpec runtime .claude content through --add-dir');
-      expect(store.getRun('run-add-dir')?.error).toContain('could not discover TestSpec runtime .claude content through --add-dir');
+      expect(result.error).toContain('could not discover the generated TestSpec agent definition');
+      expect(store.getRun('run-add-dir')?.error).toContain('could not discover the generated TestSpec agent definition');
       expect(fs.readFileSync(runFiles.stderrPath, 'utf-8')).toContain('Agent testspec-master not found');
+    } finally {
+      store.close();
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('closes active sub-agent instances when the Claude process fails', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'testspec-gateway-runner-'));
+    const fakeClaude = path.join(tempDir, 'failed-subagent-claude.mjs');
+    fs.writeFileSync(
+      fakeClaude,
+      `#!/usr/bin/env node
+console.log(JSON.stringify({
+  type: 'assistant',
+  message: { content: [{
+    type: 'tool_use', id: 'call-reviewer', name: 'Agent',
+    input: { subagent_type: 'case-review-agent', description: 'Review cases' }
+  }] }
+}));
+console.log(JSON.stringify({
+  type: 'system', subtype: 'task_started', task_id: 'task-reviewer',
+  tool_use_id: 'call-reviewer', subagent_type: 'case-review-agent'
+}));
+process.exit(1);
+`
+    );
+    fs.chmodSync(fakeClaude, 0o755);
+
+    const store = new GatewaySqliteStore(path.join(tempDir, 'gateway.db'));
+    try {
+      const now = Date.now();
+      store.createSession({
+        id: 'session-failed-agent', agent: 'testspec-master', status: 'running',
+        createdAt: now, updatedAt: now,
+      });
+      store.createRun({
+        id: 'run-failed-agent', sessionId: 'session-failed-agent', agent: 'testspec-master',
+        status: 'queued', cwd: tempDir, prompt: 'review', createdAt: now,
+      });
+      const runFiles = await createRunFilePaths(path.join(tempDir, 'runs'), 'run-failed-agent');
+      const result = await new ClaudeCliRunner().run({
+        executable: fakeClaude,
+        sessionId: 'session-failed-agent',
+        runId: 'run-failed-agent',
+        agent: 'testspec-master',
+        cwd: tempDir,
+        prompt: 'review',
+        addDirs: [tempDir],
+        outputFormat: 'stream-json',
+        store,
+        runFiles,
+      });
+
+      expect(result.status).toBe('failed');
+      expect(store.listAgentEvents('run-failed-agent')).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          agentName: 'case-review-agent',
+          instanceId: 'call-reviewer',
+          eventKind: 'failed',
+          status: 'failed',
+        }),
+      ]));
     } finally {
       store.close();
       fs.rmSync(tempDir, { recursive: true, force: true });

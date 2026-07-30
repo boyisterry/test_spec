@@ -1,7 +1,7 @@
 import { BrowserRpcRuntimeClient } from '../core/browser-rpc-client.js';
 import { resolveAgentPromptPath } from '../core/agent-prompt.js';
 import { getAgentTemplateViews, getAgentViews } from '../core/config-model.js';
-import { normalizeRuntimeStreamEvent } from '../core/stream-format.js';
+import { normalizeRuntimeStreamEvents } from '../core/stream-format.js';
 import type { ResolvedGatewayConfig } from '../../gateway/config/index.js';
 import type { RuntimeEvent } from '../../gateway/service/index.js';
 import type { GatewayAgentEventRecord, GatewayRunRecord, GatewaySessionRecord } from '../../gateway/store/types.js';
@@ -575,37 +575,33 @@ function handleRuntimeEvent(event: RuntimeEvent): void {
     return;
   }
 
-  const stream = normalizeRuntimeStreamEvent(event);
-  if (!stream) {
+  const streams = normalizeRuntimeStreamEvents(event);
+  if (streams.length === 0) {
     return;
   }
 
-  if (stream.kind === 'assistant_delta' && stream.text) {
-    const runId = event.runId || 'current';
-    let bubble = streamBubbles.get(runId);
-    if (!bubble) {
-      bubble = appendMessage('assistant', '');
-      streamBubbles.set(runId, bubble);
+  for (const stream of streams) {
+    if (stream.kind === 'assistant_delta' && stream.text) {
+      const runId = event.runId || 'current';
+      let bubble = streamBubbles.get(runId);
+      if (!bubble) {
+        bubble = appendMessage('assistant', '');
+        streamBubbles.set(runId, bubble);
+      }
+      bubble.textContent += stream.text;
+      elements.transcript.scrollTop = elements.transcript.scrollHeight;
+    } else if (stream.kind === 'assistant_message' && stream.text) {
+      const runId = event.runId || 'current';
+      const bubble = streamBubbles.get(runId);
+      if (bubble) {
+        bubble.textContent = stream.text;
+        streamBubbles.delete(runId);
+      } else {
+        appendMessage('assistant', stream.text);
+      }
+    } else if (stream.kind === 'tool_call') {
+      appendEventLine(`[工具调用] ${stream.title ?? '未知工具'}`);
     }
-    bubble.textContent += stream.text;
-    elements.transcript.scrollTop = elements.transcript.scrollHeight;
-    return;
-  }
-
-  if (stream.kind === 'assistant_message' && stream.text) {
-    const runId = event.runId || 'current';
-    const bubble = streamBubbles.get(runId);
-    if (bubble) {
-      bubble.textContent = stream.text;
-      streamBubbles.delete(runId);
-    } else {
-      appendMessage('assistant', stream.text);
-    }
-    return;
-  }
-
-  if (stream.kind === 'tool_call') {
-    appendEventLine(`[工具调用] ${stream.title ?? '未知工具'}`);
   }
 }
 

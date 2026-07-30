@@ -10,6 +10,7 @@ import type {
   GatewayRunRecord,
   GatewaySessionRecord,
 } from '../../gateway/store/types.js';
+import type { GoalSnapshot, OrchestrationGoalRecord } from '../../gateway/orchestration/index.js';
 import type { DesktopAppInfo, FileDialogFilter, FilePreview } from './desktop-bridge.js';
 import { TestSpecClientState } from './session-model.js';
 
@@ -180,6 +181,38 @@ export class DesktopRuntimeClient {
 
   readFilePreview(filePath: string): Promise<FilePreview> {
     return window.testspec.readFilePreview(filePath);
+  }
+
+  listGoals(): Promise<OrchestrationGoalRecord[]> {
+    return window.testspec.listGoals();
+  }
+
+  getGoalSnapshot(goalId: string): Promise<GoalSnapshot> {
+    return window.testspec.getGoalSnapshot(goalId);
+  }
+
+  createGoal(input: { objective: string; leaderAgent?: string; maxLoops?: number }): Promise<OrchestrationGoalRecord> {
+    return window.testspec.createGoal(input);
+  }
+
+  startGoal(goalId: string): Promise<OrchestrationGoalRecord> {
+    return window.testspec.startGoal(goalId);
+  }
+
+  pauseGoal(goalId: string): Promise<OrchestrationGoalRecord> {
+    return window.testspec.pauseGoal(goalId);
+  }
+
+  resumeGoal(goalId: string): Promise<OrchestrationGoalRecord> {
+    return window.testspec.resumeGoal(goalId);
+  }
+
+  cancelGoal(goalId: string): Promise<OrchestrationGoalRecord> {
+    return window.testspec.cancelGoal(goalId);
+  }
+
+  advanceGoal(goalId: string): Promise<OrchestrationGoalRecord> {
+    return window.testspec.advanceGoal(goalId);
   }
 
   close(): void {

@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import * as path from 'node:path';
 
 import { createRequire } from 'node:module';
 
@@ -15,6 +16,12 @@ import {
 } from '../../gateway/documents/index.js';
 import { TestSpecRuntimeService, type RuntimeEvent, type RuntimeEventFilter } from '../../gateway/service/index.js';
 import { ProjectTrustRegistry } from '../../gateway/trust/index.js';
+import {
+  OrchestrationEngine,
+  OrchestrationSqliteStore,
+  type GoalSnapshot,
+  type OrchestrationGoalRecord,
+} from '../../gateway/orchestration/index.js';
 import type { DesktopAppInfo } from '../core/desktop-bridge.js';
 
 const require = createRequire(import.meta.url);
@@ -26,6 +33,9 @@ export class ClientRuntimeHost {
   private config: ResolvedGatewayConfig;
   private service: TestSpecRuntimeService;
   private serviceUnsubscribe: (() => void) | undefined;
+  private orchestrationStore: OrchestrationSqliteStore;
+  private orchestration: OrchestrationEngine;
+  private orchestrationUnsubscribe: (() => void) | undefined;
   private readonly events = new EventEmitter();
 
   constructor(
@@ -35,7 +45,11 @@ export class ClientRuntimeHost {
     this.config = loadGatewayConfig(projectRoot);
     this.ensureTrusted(trustProject);
     this.service = new TestSpecRuntimeService(this.config);
+    this.orchestrationStore = new OrchestrationSqliteStore(path.join(this.config.server.dataDir, 'gateway.db'));
+    this.orchestration = this.createOrchestrationEngine();
     this.subscribeToService();
+    this.subscribeToOrchestration();
+    if (this.config.orchestration.autoResume) void this.orchestration.recoverInterruptedGoals(true);
   }
 
   on(eventName: RuntimeHostEvent, listener: (event: RuntimeEvent) => void): () => void {
@@ -75,11 +89,18 @@ export class ClientRuntimeHost {
   }
 
   updateConfig(patch: unknown): ResolvedGatewayConfig {
-    return this.replaceConfig(updateGatewayConfig(this.config.projectRoot, this.paramsRecord(patch)));
+    if (this.service.hasActiveRuns()) {
+      throw new Error('Cannot change work-project or runtime configuration while a run is active.');
+    }
+    if (this.hasActiveGoals()) {
+      throw new Error('Cannot change runtime configuration while an orchestration goal is active.');
+    }
+    return this.adoptConfig(updateGatewayConfig(this.config.projectRoot, this.paramsRecord(patch)));
   }
 
   updateAgent(params: Record<string, unknown>): ResolvedGatewayConfig {
-    return this.replaceConfig(this.service.updateAgent(
+    this.assertNoActiveGoalConfigChange();
+    return this.adoptConfig(this.service.updateAgent(
       String(params.agentName ?? params.name ?? ''),
       {
         description: String(params.description ?? ''),
@@ -92,11 +113,13 @@ export class ClientRuntimeHost {
   }
 
   setMasterAgent(agentName: string): ResolvedGatewayConfig {
-    return this.replaceConfig(this.service.setMasterAgent(agentName));
+    this.assertNoActiveGoalConfigChange();
+    return this.adoptConfig(this.service.setMasterAgent(agentName));
   }
 
   removeAgent(agentName: string): ResolvedGatewayConfig {
-    return this.replaceConfig(this.service.removeAgent(agentName));
+    this.assertNoActiveGoalConfigChange();
+    return this.adoptConfig(this.service.removeAgent(agentName));
   }
 
   listAgentTemplates() {
@@ -104,7 +127,8 @@ export class ClientRuntimeHost {
   }
 
   addAgentFromTemplate(params: Record<string, unknown>): ResolvedGatewayConfig {
-    return this.replaceConfig(this.service.addAgentFromTemplate(
+    this.assertNoActiveGoalConfigChange();
+    return this.adoptConfig(this.service.addAgentFromTemplate(
       String(params.templateName ?? params.template ?? ''),
       typeof params.agentName === 'string' || typeof params.name === 'string'
         ? String(params.agentName ?? params.name)
@@ -122,6 +146,7 @@ export class ClientRuntimeHost {
   }
 
   importSkill(params: Record<string, unknown>) {
+    this.assertNoActiveGoalConfigChange();
     return importGatewaySkill(
       this.config,
       String(params.sourcePath ?? params.path ?? ''),
@@ -132,6 +157,7 @@ export class ClientRuntimeHost {
   }
 
   updateSkill(params: Record<string, unknown>) {
+    this.assertNoActiveGoalConfigChange();
     const scope: GatewayOverlayScope = params.scope === 'global' ? 'global' : 'project';
     return this.service.updateSkill(
       String(params.skillId ?? params.id ?? ''),
@@ -145,6 +171,7 @@ export class ClientRuntimeHost {
   }
 
   updatePrompt(params: Record<string, unknown>) {
+    this.assertNoActiveGoalConfigChange();
     return this.replaceAfterDocumentChange(this.service.updatePrompt(
       String(params.promptId ?? params.id ?? ''),
       String(params.content ?? ''),
@@ -210,9 +237,57 @@ export class ClientRuntimeHost {
     return this.service.readFilePreview(filePath);
   }
 
+  listGoals(): OrchestrationGoalRecord[] {
+    return this.orchestrationStore.listGoals(this.config.projectRoot);
+  }
+
+  getGoalSnapshot(goalId: string): GoalSnapshot {
+    return this.orchestration.getSnapshot(goalId);
+  }
+
+  async createGoal(params: Record<string, unknown>): Promise<OrchestrationGoalRecord> {
+    this.assertReadyForRun();
+    const active = this.config.activeWorkProject;
+    if (!active) throw new Error('Select an active work project before creating a goal.');
+    return this.orchestration.createGoal({
+      projectRoot: this.config.projectRoot,
+      workProject: active.name,
+      workDir: active.workDir,
+      objective: String(params.objective ?? ''),
+      leaderAgent: typeof params.leaderAgent === 'string' ? params.leaderAgent : this.config.masterAgent,
+      maxLoops: typeof params.maxLoops === 'number' ? params.maxLoops : this.config.orchestration.maxPlanRevisions,
+    });
+  }
+
+  async startGoal(goalId: string): Promise<OrchestrationGoalRecord> {
+    const goal = await this.orchestration.startGoal(goalId);
+    void this.orchestration.runGoal(goalId);
+    return goal;
+  }
+
+  pauseGoal(goalId: string): Promise<OrchestrationGoalRecord> {
+    return this.orchestration.pauseGoal(goalId);
+  }
+
+  async resumeGoal(goalId: string): Promise<OrchestrationGoalRecord> {
+    const goal = await this.orchestration.resumeGoal(goalId);
+    void this.orchestration.runGoal(goalId);
+    return goal;
+  }
+
+  cancelGoal(goalId: string): Promise<OrchestrationGoalRecord> {
+    return this.orchestration.cancelGoal(goalId);
+  }
+
+  async advanceGoal(goalId: string): Promise<OrchestrationGoalRecord> {
+    return (await this.orchestration.advanceGoal(goalId)).goal;
+  }
+
   close(): void {
     this.serviceUnsubscribe?.();
+    this.orchestrationUnsubscribe?.();
     this.service.close();
+    this.orchestrationStore.close();
     this.events.removeAllListeners();
   }
 
@@ -229,18 +304,34 @@ export class ClientRuntimeHost {
     }
   }
 
-  private replaceConfig(config: ResolvedGatewayConfig): ResolvedGatewayConfig {
-    this.serviceUnsubscribe?.();
-    this.service.close();
+  private adoptConfig(config: ResolvedGatewayConfig): ResolvedGatewayConfig {
+    const dataDirChanged = config.server.dataDir !== this.config.server.dataDir;
     this.config = config;
     new ProjectTrustRegistry(this.config.server.dataDir).trust(this.config.projectRoot);
-    this.service = new TestSpecRuntimeService(this.config);
-    this.subscribeToService();
+    if (dataDirChanged) {
+      if (this.service.hasActiveRuns()) {
+        throw new Error('Cannot change server.dataDir while a run is active.');
+      }
+      this.serviceUnsubscribe?.();
+      this.orchestrationUnsubscribe?.();
+      this.service.close();
+      this.orchestrationStore.close();
+      this.service = new TestSpecRuntimeService(this.config);
+      this.orchestrationStore = new OrchestrationSqliteStore(path.join(this.config.server.dataDir, 'gateway.db'));
+      this.orchestration = this.createOrchestrationEngine();
+      this.subscribeToService();
+      this.subscribeToOrchestration();
+    } else {
+      this.service.replaceEffectiveConfig(config);
+      this.orchestrationUnsubscribe?.();
+      this.orchestration = this.createOrchestrationEngine();
+      this.subscribeToOrchestration();
+    }
     return this.config;
   }
 
   private replaceAfterDocumentChange<T>(result: T): T {
-    this.replaceConfig(loadGatewayConfig(this.config.projectRoot));
+    this.adoptConfig(loadGatewayConfig(this.config.projectRoot));
     return result;
   }
 
@@ -249,6 +340,42 @@ export class ClientRuntimeHost {
     this.serviceUnsubscribe = this.service.subscribe(filter, (event) => {
       this.events.emit('event', event);
     });
+  }
+
+  private subscribeToOrchestration(): void {
+    this.orchestrationUnsubscribe = this.orchestration.onEvent((event) => {
+      this.events.emit('event', {
+        type: event.type,
+        goalId: event.goalId,
+        orchestrationEvent: event,
+        createdAt: event.createdAt,
+      } satisfies RuntimeEvent);
+    });
+  }
+
+  private createOrchestrationEngine(): OrchestrationEngine {
+    const options = this.config.orchestration;
+    return new OrchestrationEngine(this.orchestrationStore, undefined, {
+      leaseTtlMs: options.leaseTimeoutMs,
+      maxParallelAgents: options.maxParallelAgents,
+      maxAttemptsPerStep: options.maxAttemptsPerStep,
+      maxPlanRevisions: options.maxPlanRevisions,
+      maxReworkRounds: options.maxReworkRounds,
+      requireFinalReview: options.requireFinalReview,
+      reviewerAgent: options.reviewerAgent,
+    });
+  }
+
+  private hasActiveGoals(): boolean {
+    return this.orchestrationStore.listGoals(this.config.projectRoot).some((goal) =>
+      !['draft', 'completed', 'failed', 'cancelled'].includes(goal.status)
+    );
+  }
+
+  private assertNoActiveGoalConfigChange(): void {
+    if (this.hasActiveGoals()) {
+      throw new Error('Pause is not a configuration boundary. Complete or cancel the active goal before changing agents, skills, or prompts.');
+    }
   }
 
   private assertReadyForRun(): void {
